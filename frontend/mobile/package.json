@@ -1,0 +1,47 @@
+{
+  "name": "@re/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint app src --max-warnings 0"
+  },
+  "dependencies": {
+    "@re/shared": "*",
+    "@shopify/flash-list": "1.7.1",
+    "@tanstack/react-query": "^5.62.7",
+    "expo": "~52.0.20",
+    "expo-constants": "~17.0.4",
+    "expo-linking": "~7.0.4",
+    "expo-localization": "~16.0.1",
+    "expo-router": "~4.0.14",
+    "expo-secure-store": "~14.0.1",
+    "expo-status-bar": "~2.0.0",
+    "i18next": "^24.2.0",
+    "nativewind": "^4.1.23",
+    "react": "18.3.1",
+    "react-hook-form": "^7.54.2",
+    "react-i18next": "^15.4.0",
+    "react-native": "0.76.5",
+    "react-native-gesture-handler": "~2.20.2",
+    "react-native-reanimated": "~3.16.1",
+    "react-native-safe-area-context": "4.12.0",
+    "react-native-screens": "~4.4.0",
+    "react-native-svg": "15.8.0",
+    "tailwindcss": "^3.4.17",
+    "zod": "^3.23.8",
+    "zustand": "^5.0.2"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.2",
+    "@types/react": "~18.3.12",
+    "eslint": "^9.17.0",
+    "eslint-config-expo": "~8.0.1",
+    "typescript": "~5.7.2"
+  }
+}

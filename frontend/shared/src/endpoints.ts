@@ -26,12 +26,14 @@ import type {
   RecommendationResponse,
   TokenPair,
   UnitCreate,
+  UnitDetailOut,
   UnitOut,
   UnitSearchRequest,
   UnitSearchResponse,
   UnitUpdate,
   UserOut,
   UserPreferences,
+  UserPreferencesInput,
   ViewingCreate,
   ViewingOut,
   VisualizationLinks,
@@ -56,7 +58,7 @@ export function endpoints(api: ApiClient) {
 
     me: {
       preferences: () => api.get<UserPreferences>(`${P}/me/preferences`),
-      setPreferences: (p: Partial<UserPreferences>) =>
+      setPreferences: (p: Partial<UserPreferencesInput>) =>
         api.patch<UserPreferences>(`${P}/me/preferences`, p),
       leads: () => api.get<LeadOut[]>(`${P}/me/leads`),
       viewings: () => api.get<ViewingOut[]>(`${P}/me/viewings`),
@@ -64,9 +66,9 @@ export function endpoints(api: ApiClient) {
     },
 
     catalog: {
-      searchUnits: (body: UnitSearchRequest) =>
+      searchUnits: (body: Partial<UnitSearchRequest>) =>
         api.post<UnitSearchResponse>(`${P}/units/search`, body, { anonymous: true }),
-      unit: (id: number) => api.get<UnitOut>(`${P}/units/${id}`, { anonymous: true }),
+      unit: (id: number) => api.get<UnitDetailOut>(`${P}/units/${id}`, { anonymous: true }),
       project: (id: number) => api.get<ProjectOut>(`${P}/projects/${id}`, { anonymous: true }),
       projectUnits: (id: number, query?: Record<string, string | number>) =>
         api.get<UnitOut[]>(`${P}/projects/${id}/units`, { anonymous: true, query }),

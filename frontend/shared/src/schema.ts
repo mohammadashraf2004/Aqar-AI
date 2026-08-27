@@ -18,6 +18,7 @@ export type MembershipOut = S["MembershipOut"];
 
 // ── catalog / search ──
 export type UnitOut = S["UnitOut"];
+export type UnitDetailOut = S["UnitDetailOut"];
 export type ProjectOut = S["ProjectOut"];
 export type DeveloperOut = S["DeveloperOut"];
 export type UnitSearchRequest = S["UnitSearchRequest"];

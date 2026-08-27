@@ -1928,6 +1928,65 @@ export interface components {
             /** Phase Id */
             phase_id?: number | null;
         };
+        /**
+         * UnitDetailOut
+         * @description Full unit payload for the details screen — includes payment plans.
+         */
+        UnitDetailOut: {
+            /** Id */
+            id: number;
+            /** Project Id */
+            project_id: number;
+            /** Phase Id */
+            phase_id: number | null;
+            /** Unit Number */
+            unit_number: string;
+            property_type: components["schemas"]["PropertyType"];
+            /** Area */
+            area: string;
+            /** Bedrooms */
+            bedrooms: number | null;
+            /** Bathrooms */
+            bathrooms: number | null;
+            /** Floor */
+            floor: number | null;
+            /** View */
+            view: string | null;
+            finishing: components["schemas"]["Finishing"] | null;
+            /** Price Piastres */
+            price_piastres: number;
+            /** Currency */
+            currency: string;
+            /** Maintenance Fee Piastres */
+            maintenance_fee_piastres: number | null;
+            /**
+             * Images
+             * @default []
+             */
+            images: string[];
+            status: components["schemas"]["UnitStatus"];
+            /** Delivery Date */
+            delivery_date: string | null;
+            /** Last Verified At */
+            last_verified_at: string | null;
+            /** Price Verified At */
+            price_verified_at: string | null;
+            /** Availability Verified At */
+            availability_verified_at: string | null;
+            verification_source: components["schemas"]["VerificationSource"] | null;
+            visualization?: components["schemas"]["UnitVisualizationOut"] | null;
+            /**
+             * Payment Plans
+             * @default []
+             */
+            payment_plans: components["schemas"]["PaymentPlanOut"][];
+            /** Price Egp */
+            readonly price_egp: string;
+            /** Image Urls */
+            readonly image_urls: string[];
+            /** Has 3D */
+            readonly has_3d: boolean;
+        };
         /** UnitOut */
         UnitOut: {
             /** Id */
@@ -4504,7 +4563,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UnitOut"];
+                    "application/json": components["schemas"]["UnitDetailOut"];
                 };
             };
             /** @description Validation Error */

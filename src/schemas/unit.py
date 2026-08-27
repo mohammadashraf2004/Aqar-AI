@@ -15,6 +15,7 @@ from core.enums import (
 )
 from core.money import piastres_to_egp
 from schemas.common import ORMModel
+from schemas.payment_plan import PaymentPlanOut
 
 
 class UnitVisualizationOut(ORMModel):
@@ -103,3 +104,9 @@ class UnitOut(ORMModel):
     @property
     def has_3d(self) -> bool:
         return bool(self.visualization and self.visualization.has_3d)
+
+
+class UnitDetailOut(UnitOut):
+    """Full unit payload for the details screen — includes payment plans."""
+
+    payment_plans: list[PaymentPlanOut] = []

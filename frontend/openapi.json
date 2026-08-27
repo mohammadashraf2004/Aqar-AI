@@ -3696,7 +3696,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UnitOut"
+                  "$ref": "#/components/schemas/UnitDetailOut"
                 }
               }
             }
@@ -6957,6 +6957,246 @@
           "price"
         ],
         "title": "UnitCreate"
+      },
+      "UnitDetailOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "project_id": {
+            "type": "integer",
+            "title": "Project Id"
+          },
+          "phase_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase Id"
+          },
+          "unit_number": {
+            "type": "string",
+            "title": "Unit Number"
+          },
+          "property_type": {
+            "$ref": "#/components/schemas/PropertyType"
+          },
+          "area": {
+            "type": "string",
+            "title": "Area"
+          },
+          "bedrooms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bedrooms"
+          },
+          "bathrooms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bathrooms"
+          },
+          "floor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor"
+          },
+          "view": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View"
+          },
+          "finishing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Finishing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "price_piastres": {
+            "type": "integer",
+            "title": "Price Piastres"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "maintenance_fee_piastres": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maintenance Fee Piastres"
+          },
+          "images": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Images",
+            "default": []
+          },
+          "status": {
+            "$ref": "#/components/schemas/UnitStatus"
+          },
+          "delivery_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Date"
+          },
+          "last_verified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Verified At"
+          },
+          "price_verified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Verified At"
+          },
+          "availability_verified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Availability Verified At"
+          },
+          "verification_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerificationSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visualization": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UnitVisualizationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payment_plans": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentPlanOut"
+            },
+            "type": "array",
+            "title": "Payment Plans",
+            "default": []
+          },
+          "price_egp": {
+            "type": "string",
+            "title": "Price Egp",
+            "readOnly": true
+          },
+          "image_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Image Urls",
+            "readOnly": true
+          },
+          "has_3d": {
+            "type": "boolean",
+            "title": "Has 3D",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "phase_id",
+          "unit_number",
+          "property_type",
+          "area",
+          "bedrooms",
+          "bathrooms",
+          "floor",
+          "view",
+          "finishing",
+          "price_piastres",
+          "currency",
+          "maintenance_fee_piastres",
+          "status",
+          "delivery_date",
+          "last_verified_at",
+          "price_verified_at",
+          "availability_verified_at",
+          "verification_source",
+          "price_egp",
+          "image_urls",
+          "has_3d"
+        ],
+        "title": "UnitDetailOut",
+        "description": "Full unit payload for the details screen \u2014 includes payment plans."
       },
       "UnitOut": {
         "properties": {

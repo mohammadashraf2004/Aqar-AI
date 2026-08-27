@@ -10,7 +10,7 @@ from repositories.project_repository import ProjectRepository
 from repositories.unit_repository import UnitRepository
 from schemas.developer import DeveloperOut
 from schemas.project import ProjectOut
-from schemas.unit import UnitOut
+from schemas.unit import UnitDetailOut, UnitOut
 
 router = APIRouter(tags=["catalog"])
 
@@ -47,12 +47,12 @@ async def list_project_units(
     return [UnitOut.model_validate(u) for u in units]
 
 
-@router.get("/units/{unit_id}", response_model=UnitOut)
-async def get_unit(unit_id: int, session: DbSession) -> UnitOut:
+@router.get("/units/{unit_id}", response_model=UnitDetailOut)
+async def get_unit(unit_id: int, session: DbSession) -> UnitDetailOut:
     unit = await UnitRepository(session).get_full(unit_id)
     if unit is None:
         raise HTTPException(404, "unit not found")
-    return UnitOut.model_validate(unit)
+    return UnitDetailOut.model_validate(unit)
 
 
 @router.get("/_local-storage/{key:path}", include_in_schema=False)

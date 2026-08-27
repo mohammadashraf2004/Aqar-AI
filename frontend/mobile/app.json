@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "AI Real Estate",
+    "slug": "ai-realestate",
+    "scheme": "realestate",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": { "resizeMode": "contain", "backgroundColor": "#0B0F14" },
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.re.airealestate" },
+    "android": { "package": "com.re.airealestate" },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": ["expo-router", "expo-secure-store", "expo-localization"],
+    "experiments": { "typedRoutes": true }
+  }
+}
