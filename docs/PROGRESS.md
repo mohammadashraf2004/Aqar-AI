@@ -7,7 +7,7 @@ Decisions are in `DECISIONS.md`.
 |---|---|---|
 | 0 | Analysis, git, env, folder skeleton, dev tooling, characterization/unit tests | ✅ done |
 | 1 | Database: full domain schema + PostGIS + Alembic baseline; JWT + roles + auth API | ✅ done |
-| 2 | Developer inventory: repositories, CRUD, Excel/CSV import + validation | ⬜ not started |
+| 2 | Developer inventory: repositories, CRUD, Excel/CSV import + validation | ✅ done |
 | 3 | Search: structured + PostGIS + FTS (`PropertySearchService`) | ⬜ |
 | 4 | Finance: deterministic payment-plan / affordability | ⬜ |
 | 5 | Recommendation: weighted deterministic scoring | ⬜ |
@@ -71,11 +71,34 @@ Decisions are in `DECISIONS.md`.
   for the new alembic location.
 - 32 tests passing (6 auth-flow against the dev DB).
 
-## Next: Phase 2 — developer inventory
+## Phase 2 — done
 
-- Repositories: Project / Phase / Unit / PaymentPlan / UnitVisualization.
-- `services/inventory/`: manual CRUD + Excel/CSV import (parse → validate →
-  normalize → preview → confirm → single transaction), returning
-  imported/updated/skipped/invalid/duplicated.
-- `api/routes/developer.py`: `POST/PATCH /developer/{developer_id}/units`,
-  `POST /developer/{developer_id}/inventory/import`.
+- `repositories/`: `ProjectRepository`, `PhaseRepository`, `UnitRepository`,
+  `UnitVisualizationRepository`, `PaymentPlanRepository` (+ eager-load helpers).
+- `core/money.py`: `parse_money_egp` — lenient sheet parser ("8.2M", "1,200,000",
+  Arabic-Indic digits, "EGP 500k", …).
+- `services/inventory/service.py`: `InventoryService` — project/phase/unit/
+  payment-plan CRUD, developer-scoped ownership checks, **inventory-verification
+  stamping** (`last_verified_at` / `price_verified_at` / `availability_verified_at`
+  / `verification_source`); `is_fresh()` + `availability_label()` (report §40).
+- `ingestion/excel_csv/units.py`: header alias map (en + ar), per-cell
+  normalisation, status/type/finishing alias tables, date + quarter parsing.
+- `services/inventory/importer.py`: `InventoryImporter` — parse → normalise →
+  validate → dedupe (in-file + vs DB) → preview (`dry_run`) or commit (one txn);
+  `ImportReport` accounts for every row as imported/updated/skipped/invalid/
+  duplicated (never silently dropped).
+- `services/admin/service.py` + `api/routes/admin.py`: platform-admin creates
+  developers and adds members (promotes their role).
+- `api/routes/developer.py`: developer-scoped projects/phases/units/payment-plans
+  CRUD + `POST .../inventory/import`.
+- `api/routes/catalog.py`: public `GET /developers/{id}`, `/projects/{id}`,
+  `/projects/{id}/units`, `/units/{id}`.
+- `schemas/`: `developer`, `project`, `unit`, `payment_plan`, `inventory`.
+- 54 tests passing (22 new: inventory CRUD, verification stamping, ownership
+  isolation, Excel preview/commit/reimport, money parsing).
+
+## Next: Phase 3 — search
+
+- `PropertySearchService`: structured filters + PostGIS radius + Postgres FTS.
+- Migration for `search_vector` tsvector columns + GIN on `units` / `projects`.
+- `POST /api/v1/units/search` + `GET /api/v1/units` (natural params).
