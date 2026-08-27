@@ -2,6 +2,8 @@
 set -e
 
 echo "Running database migrations..."
-cd /app/models/db_schemes/minirag/
-alembic upgrade head
 cd /app
+alembic upgrade head
+
+echo "Starting API..."
+exec "$@"

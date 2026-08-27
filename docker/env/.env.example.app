@@ -1,40 +1,48 @@
-APP_NAME="mini-RAG"
-APP_VERSION="0.1"
-
-FILE_ALLOWED_TYPES=["text/plain", "application/pdf"]
-FILE_MAX_SIZE=10
-FILE_DEFAULT_CHUNK_SIZE=512000 # 512KB
+APP_NAME="ai-realestate"
+APP_VERSION="0.1.0"
+ENV="dev"
+DEBUG=false
 
 POSTGRES_USERNAME="postgres"
 POSTGRES_PASSWORD="postgres_password"
-POSTGRES_HOST="pgvector"
+POSTGRES_HOST="postgres"
 POSTGRES_PORT=5432
-POSTGRES_MAIN_DATABASE="minirag"
+POSTGRES_MAIN_DATABASE="realestate"
 
-# ========================= LLM Config =========================
-GENERATION_BACKEND = "OPENAI"
-EMBEDDING_BACKEND = "COHERE"
+REDIS_URL="redis://redis:6379/0"
 
-OPENAI_API_KEY="key___"
-OPENAI_API_URL= ""
-COHERE_API_KEY="key___"
+JWT_SECRET="CHANGE_ME"
+ACCESS_TOKEN_EXPIRE_MINUTES=60
 
-GENERATION_MODEL_ID_LITERAL = ["gpt-4o-mini", "gemma2:9b-instruct-q5_0"]
+# ── LLM ──
+GENERATION_BACKEND="OPENAI"
+EMBEDDING_BACKEND="COHERE"
+OPENAI_API_KEY=""
+COHERE_API_KEY=""
+GEMINI_API_KEY=""
 GENERATION_MODEL_ID="gpt-4o-mini"
 EMBEDDING_MODEL_ID="embed-multilingual-v3.0"
 EMBEDDING_MODEL_SIZE=1024
 
-INPUT_DAFAULT_MAX_CHARACTERS=1024
-GENERATION_DAFAULT_MAX_TOKENS=200
-GENERATION_DAFAULT_TEMPERATURE=0.1
+VECTOR_DB_BACKEND="PGVECTOR"
+VECTOR_DB_DISTANCE_METHOD="cosine"
+VECTOR_DB_PGVEC_INDEX_THRESHOLD=100
 
-# ========================= Vector DB Config =========================
-VECTOR_DB_BACKEND_LITERAL = ["QDRANT", "PGVECTOR"]
-VECTOR_DB_BACKEND = "PGVECTOR"
-VECTOR_DB_PATH = "qdrant_db"
-VECTOR_DB_DISTANCE_METHOD = "cosine"
-VECTOR_DB_PGVEC_INDEX_THRESHOLD = 100
+# ── Voice ──
+GEMINI_LIVE_MODEL="gemini-3.1-flash-live-preview"
+GEMINI_LIVE_EPHEMERAL_TOKEN_TTL=600
 
-# ========================= Template Config =========================
-PRIMARY_LANG = "en"
-DEFAULT_LANG = "en"
+# ── Object storage (MinIO) ──
+S3_ENDPOINT_URL="http://minio:9000"
+S3_BUCKET="realestate-assets"
+S3_REGION="us-east-1"
+S3_ACCESS_KEY="minioadmin"
+S3_SECRET_KEY="minioadmin"
+
+# ── Observability ──
+LANGSMITH_TRACING=false
+LANGSMITH_API_KEY=""
+LANGSMITH_PROJECT="ai-realestate"
+LOG_JSON=true
+PRIMARY_LANG="ar"
+DEFAULT_LANG="en"

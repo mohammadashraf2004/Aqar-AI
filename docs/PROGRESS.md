@@ -6,7 +6,7 @@ Decisions are in `DECISIONS.md`.
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Analysis, git, env, folder skeleton, dev tooling, characterization/unit tests | ✅ done |
-| 1 | Database: full domain schema + PostGIS + Alembic baseline; JWT + roles core | 🟡 in progress — schema + migration + `core.security` done; auth dependencies/routes pending |
+| 1 | Database: full domain schema + PostGIS + Alembic baseline; JWT + roles + auth API | ✅ done |
 | 2 | Developer inventory: repositories, CRUD, Excel/CSV import + validation | ⬜ not started |
 | 3 | Search: structured + PostGIS + FTS (`PropertySearchService`) | ⬜ |
 | 4 | Finance: deterministic payment-plan / affordability | ⬜ |
@@ -55,10 +55,27 @@ Decisions are in `DECISIONS.md`.
 - `main.py` — `lifespan` (was deprecated `on_event`); legacy RAG routers still mounted;
   hook for `api.router` when it lands.
 
-### Phase 1 remaining
+### Phase 1 — also done
 
-- `api/dependencies/auth.py`: `get_current_user`, `require_role`, developer scoping.
-- `api/routes/auth.py`: register / login / refresh.
-- `repositories/user_repository.py`, `developer_repository.py`.
-- `docker-compose.yml`: swap to `realestate-postgres`, add `minio` + `redis`.
-- Seed script (default platform admin + demo developer).
+- `repositories/`: `BaseRepository` (generic async), `UserRepository`,
+  `DeveloperMemberRepository`, `DeveloperRepository`.
+- `services/auth/service.py`: register / authenticate / issue+refresh tokens.
+- `api/dependencies/auth.py`: `get_current_user`, `require_role`,
+  `require_platform_admin`, `current_developer_id` (developer row scoping).
+- `api/routes/`: `auth` (register, login [OAuth2 + JSON], refresh, me),
+  `health` (`/healthz`, `/readyz`). Aggregated in `api/router.py`, mounted by `main`.
+- `schemas/`: `auth`, `common`.
+- `scripts/seed.py`: idempotent platform-admin + demo-developer seed.
+- `docker/`: compose rebuilt — `realestate-postgres` (pgvector+PostGIS) + `minio`
+  (+ bucket setup) + `redis`; qdrant removed; app entrypoint/Dockerfile updated
+  for the new alembic location.
+- 32 tests passing (6 auth-flow against the dev DB).
+
+## Next: Phase 2 — developer inventory
+
+- Repositories: Project / Phase / Unit / PaymentPlan / UnitVisualization.
+- `services/inventory/`: manual CRUD + Excel/CSV import (parse → validate →
+  normalize → preview → confirm → single transaction), returning
+  imported/updated/skipped/invalid/duplicated.
+- `api/routes/developer.py`: `POST/PATCH /developer/{developer_id}/units`,
+  `POST /developer/{developer_id}/inventory/import`.
