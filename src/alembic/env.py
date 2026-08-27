@@ -23,8 +23,13 @@ _IGNORED_TABLES = {"spatial_ref_sys"}
 
 
 def _include_object(obj, name, type_, reflected, compare_to):  # noqa: ANN001
-    if type_ == "table" and name in _IGNORED_TABLES:
-        return False
+    if type_ == "table":
+        if name in _IGNORED_TABLES:
+            return False
+        # per-namespace pgvector collections are created imperatively by
+        # PGVectorProvider (D3), not by Alembic.
+        if name.startswith("collection_"):
+            return False
     # GeoAlchemy2 emits the spatial index itself via the column definition.
     if type_ == "index" and getattr(obj, "name", "").startswith("idx_") and "geom" in name:
         return False

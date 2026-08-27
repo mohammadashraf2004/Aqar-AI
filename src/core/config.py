@@ -123,6 +123,8 @@ class Settings(BaseSettings):
     RETRIEVAL_FTS_TOP_K: int = 20
     RETRIEVAL_RRF_K: int = 60
     RETRIEVAL_FINAL_TOP_K: int = 8
+    # vector hits below this cosine similarity don't count as "support"
+    RETRIEVAL_MIN_VECTOR_SCORE: float = 0.25
     RERANK_ENABLED: bool = False
     RERANK_BACKEND: Literal["COHERE"] = "COHERE"
     RERANK_MODEL_ID: str = "rerank-multilingual-v3.0"

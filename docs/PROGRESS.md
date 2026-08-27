@@ -11,7 +11,7 @@ Decisions are in `DECISIONS.md`.
 | 3 | Search: structured + PostGIS + FTS (`PropertySearchService`) | ✅ done |
 | 4 | Finance: deterministic payment-plan / affordability | ✅ done |
 | 5 | Recommendation: weighted deterministic scoring | ✅ done |
-| 6 | RAG refactor → `KnowledgeRetrievalService`, hybrid retrieval, citations | ⬜ |
+| 6 | RAG refactor → `KnowledgeRetrievalService`, hybrid retrieval, citations | ✅ done |
 | 7 | LangGraph: router + property/rag/investment agents, shared state, tools | ⬜ |
 | 8 | Developer portal: document ingestion, 3D upload → object storage | ⬜ |
 | 9 | Voice: Gemini Live, ephemeral tokens, tool bridge, resumption | ⬜ |
@@ -154,10 +154,39 @@ Decisions are in `DECISIONS.md`.
 - 86 tests passing (6 new: ranking + ordering, unavailable excluded, stale
   excluded, over-budget penalty, location weighting, explicit ids, wants_3d).
 
-## Next: Phase 6 — RAG refactor
+## Phase 6 — done
 
-- Wrap legacy `NLPController` RAG in `services/knowledge/KnowledgeRetrievalService`;
-  characterization test first.
-- Fix splitter bugs; add chunk metadata (developer/project/document/type/lang/page).
-- Hybrid retrieval: vector + Postgres FTS + metadata filter → RRF merge →
-  optional rerank → context + citations. `search_project_knowledge` tool shape.
+- Migration `8d431a225960`: `chunks.search_vector` (trigger-maintained) + GIN,
+  GIN on `chunk_metadata` for metadata-filtered retrieval. up/down/up verified.
+- `PGVectorProvider.search_by_vector` now returns `chunk_id` + `metadata`;
+  `RetrievedDocument` gained those optional fields (legacy callers unaffected).
+- `ingestion/documents/splitter.py` — `split_text` with real overlap, no
+  trailing-empty chunk, per-chunk (unshared) metadata + `chunk_index`.
+  Legacy `ProcessController` trailing-empty bug also fixed in place.
+- `services/knowledge/retrieval.py` — `HybridRetriever`: embed → pgvector
+  (score-thresholded via `RETRIEVAL_MIN_VECTOR_SCORE`) + Postgres FTS with
+  metadata filters (`chunk_metadata->>…`) → **Reciprocal Rank Fusion** →
+  materialise chunks + `Citation` (document title / source / project /
+  developer / page / chunk_id).
+- `services/knowledge/service.py` — `KnowledgeRetrievalService.retrieve` /
+  `.answer` (answers only from context; `has_support=False` ⇒ no answer, no
+  citations — spec §39) / `.index_chunk_rows` (embed + upsert into the kb's
+  vector collection with document metadata). `from_app()` wires the lifespan
+  clients.
+- `schemas/knowledge.py`; `api/routes/knowledge.py` —
+  `POST /api/v1/knowledge/{kb_id}/search` + `/answer` (auth required).
+- Legacy `/api/v1/nlp/*` + `/api/v1/data/*` still mounted; `NLPController` is
+  now superseded by the service (retire with the legacy routes).
+- 100 tests passing (15 new: hybrid ranking, metadata filter, no-support
+  refusal, grounded+cited answers, splitter behaviour).
+
+## Next: Phase 7 — LangGraph
+
+- `graph/real_estate_graph.py`: `ConversationState`, router node → property /
+  rag / investment agent nodes (multi-agent allowed) → tool executor →
+  aggregate → respond; Postgres checkpointer.
+- `tools/`: typed wrappers over the Phase 2–6 services
+  (`search_units`, `get_unit_details`, `calculate_payment_plan`,
+  `calculate_affordability`, `compare_units`, `search_project_knowledge`,
+  `calculate_investment_metrics`, `create_lead`, `request_viewing`, …).
+- `POST /api/v1/chat`.

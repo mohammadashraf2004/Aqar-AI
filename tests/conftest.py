@@ -67,11 +67,16 @@ def clean_db(request, db_available: bool, db_url: str):
     eng = sa.create_engine(db_url)
     with eng.begin() as c:
         rows = c.execute(
-            sa.text(
-                "select tablename from pg_tables where schemaname='public'"
-            )
+            sa.text("select tablename from pg_tables where schemaname='public'")
         ).scalars().all()
-        targets = [t for t in rows if t not in _TRUNCATE_SKIP]
+        # dynamic pgvector collections accumulate across tests — drop them
+        for t in rows:
+            if t.startswith("collection_"):
+                c.execute(sa.text(f'DROP TABLE IF EXISTS "{t}" CASCADE'))
+        targets = [
+            t for t in rows
+            if t not in _TRUNCATE_SKIP and not t.startswith("collection_")
+        ]
         if targets:
             c.execute(sa.text(f"TRUNCATE {', '.join(targets)} RESTART IDENTITY CASCADE"))
     eng.dispose()

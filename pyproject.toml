@@ -30,7 +30,7 @@ ignore = ["E501", "B008", "N805"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "session"
+asyncio_default_fixture_loop_scope = "function"
 addopts = "-q --strict-markers"
 markers = [
     "unit: fast, no external services",

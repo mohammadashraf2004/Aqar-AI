@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 from sqlalchemy import BigInteger, ForeignKey, Index, Integer, String, Text
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from core.enums import AssetType
@@ -96,10 +96,18 @@ class DataChunk(Base, PKMixin, TimestampMixin):
         BigInteger, ForeignKey("documents.id", ondelete="CASCADE"), nullable=True, index=True
     )
 
+    # FTS half of hybrid retrieval (Phase 6). Trigger-maintained (migration
+    # 3f2a1b7c9d4e); 'simple' config so one index serves AR + EN.
+    search_vector: Mapped[str | None] = mapped_column(TSVECTOR, nullable=True)
+
     knowledge_base: Mapped[KnowledgeBase] = relationship(back_populates="chunks")
     asset: Mapped[Asset] = relationship(back_populates="chunks")
 
-    __table_args__ = (Index("ix_chunks_kb_asset", "kb_id", "asset_id"),)
+    __table_args__ = (
+        Index("ix_chunks_kb_asset", "kb_id", "asset_id"),
+        Index("ix_chunks_search_vector", "search_vector", postgresql_using="gin"),
+        Index("ix_chunks_metadata", "chunk_metadata", postgresql_using="gin"),
+    )
 
     # legacy read aliases
     @property
@@ -112,7 +120,10 @@ class DataChunk(Base, PKMixin, TimestampMixin):
 
 
 class RetrievedDocument(BaseModel):
-    """Retrieval result. TODO(phase 6): move to schemas/ with citation fields."""
+    """Low-level vector-store hit. Richer citation shape lives in
+    ``schemas/knowledge.py`` (``KnowledgeChunk``)."""
 
     text: str
     score: float
+    chunk_id: int | None = None
+    metadata: dict | None = None

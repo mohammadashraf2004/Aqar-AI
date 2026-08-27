@@ -96,7 +96,8 @@ class ProcessController(BaseController):
 
                 current_chunk = ""
 
-        if len(current_chunk) >= 0:
+        # only emit a trailing chunk if there's actual content left
+        if current_chunk.strip():
             chunks.append(Document(
                 page_content=current_chunk.strip(),
                 metadata={}
