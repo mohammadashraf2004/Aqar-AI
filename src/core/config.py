@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     ENV: Literal["local", "dev", "staging", "prod"] = "local"
     DEBUG: bool = True
     API_PREFIX: str = "/api/v1"
+    # CORS — mobile (Expo web) + developer portal origins. "*" only for local dev.
+    CORS_ORIGINS: list[str] = Field(default_factory=lambda: ["*"])
 
     # ─────────────────────────── Database ───────────────────────
     POSTGRES_USERNAME: str = "postgres"

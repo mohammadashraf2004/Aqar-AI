@@ -394,3 +394,76 @@ async def developer_viewings(
 
     rows = await ViewingRepository(session).for_developer(developer_id, limit=limit)
     return [ViewingOut.model_validate(v) for v in rows]
+
+
+# ── analytics (frontend spec §39, §51) ────────────────────────
+@router.get("/analytics")
+async def developer_analytics_route(developer_id: DevId, session: DbSession) -> dict:
+    from services.developer.analytics import developer_analytics
+
+    return await developer_analytics(session, developer_id)
+
+
+# ── gallery images (frontend spec §18, §42) ───────────────────
+def _media(session):
+    from services.inventory.media import MediaService
+
+    return MediaService(session)
+
+
+@router.post("/projects/{project_id}/images", response_model=list[str], status_code=201)
+async def add_project_image(
+    developer_id: DevId, project_id: int, session: DbSession, file: UploadFile
+) -> list[str]:
+    try:
+        return await _media(session).add_project_image(
+            developer_id, project_id, await file.read(), file.content_type
+        )
+    except InventoryError as exc:
+        _raise(exc)
+
+
+@router.delete("/projects/{project_id}/images", response_model=list[str])
+async def remove_project_image(
+    developer_id: DevId, project_id: int, key: str, session: DbSession
+) -> list[str]:
+    try:
+        return await _media(session).remove_image(developer_id, project_id, key)
+    except InventoryError as exc:
+        _raise(exc)
+
+
+@router.post(
+    "/projects/{project_id}/units/{unit_id}/images", response_model=list[str], status_code=201
+)
+async def add_unit_image(
+    developer_id: DevId,
+    project_id: int,
+    unit_id: int,
+    session: DbSession,
+    file: UploadFile,
+) -> list[str]:
+    try:
+        return await _media(session).add_unit_image(
+            developer_id, project_id, unit_id, await file.read(), file.content_type
+        )
+    except InventoryError as exc:
+        _raise(exc)
+
+
+@router.delete(
+    "/projects/{project_id}/units/{unit_id}/images", response_model=list[str]
+)
+async def remove_unit_image(
+    developer_id: DevId,
+    project_id: int,
+    unit_id: int,
+    key: str,
+    session: DbSession,
+) -> list[str]:
+    try:
+        return await _media(session).remove_image(
+            developer_id, project_id, key, unit_id=unit_id
+        )
+    except InventoryError as exc:
+        _raise(exc)

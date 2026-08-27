@@ -71,9 +71,18 @@ class ProjectOut(ORMModel):
     delivery_date: _dt.date | None
     starting_price_piastres: int | None
     amenities: list[str]
+    images: list[str] = []
     phases: list[PhaseOut] = []
 
     @computed_field
     @property
     def starting_price_egp(self) -> Decimal | None:
         return None if self.starting_price_piastres is None else piastres_to_egp(self.starting_price_piastres)
+
+    @computed_field
+    @property
+    def image_urls(self) -> list[str]:
+        from storage.service import get_storage
+
+        s = get_storage()
+        return [s.public_url(k) for k in self.images]

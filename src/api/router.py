@@ -12,6 +12,7 @@ from api.routes import finance as finance_routes
 from api.routes import health as health_routes
 from api.routes import knowledge as knowledge_routes
 from api.routes import leads as leads_routes
+from api.routes import me as me_routes
 from api.routes import recommendation as recommendation_routes
 from api.routes import search as search_routes
 from api.routes import voice as voice_routes
@@ -27,6 +28,7 @@ api_router.include_router(finance_routes.router)
 api_router.include_router(recommendation_routes.router)
 api_router.include_router(knowledge_routes.router)
 api_router.include_router(leads_routes.router)
+api_router.include_router(me_routes.router)
 api_router.include_router(chat_routes.router)
 api_router.include_router(voice_routes.router)
 api_router.include_router(catalog_routes.router)

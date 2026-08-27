@@ -16,7 +16,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.postgresql import TSVECTOR, UUID
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from core.enums import (
@@ -28,7 +28,7 @@ from core.enums import (
     VisualizationStatus,
 )
 from database.base import Base, PKMixin, TimestampMixin
-from models.db_schemes.common import pg_enum
+from models.db_schemes.common import jsonb_list, pg_enum
 
 if TYPE_CHECKING:
     from models.db_schemes.payment_plan import PaymentPlan
@@ -64,6 +64,9 @@ class Unit(Base, PKMixin, TimestampMixin):
     price_piastres: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     currency: Mapped[str] = mapped_column(String(3), default="EGP", nullable=False)
     maintenance_fee_piastres: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    images: Mapped[list] = mapped_column(
+        JSONB, default=jsonb_list, server_default="[]", nullable=False
+    )
 
     status: Mapped[UnitStatus] = mapped_column(
         pg_enum(UnitStatus, "unit_status"), default=UnitStatus.AVAILABLE, nullable=False, index=True

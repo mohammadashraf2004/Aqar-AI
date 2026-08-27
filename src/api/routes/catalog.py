@@ -1,7 +1,7 @@
 """Public catalog reads. Structured search lands in Phase 3."""
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 
 from api.dependencies.auth import DbSession
 from core.enums import UnitStatus
@@ -53,3 +53,19 @@ async def get_unit(unit_id: int, session: DbSession) -> UnitOut:
     if unit is None:
         raise HTTPException(404, "unit not found")
     return UnitOut.model_validate(unit)
+
+
+@router.get("/_local-storage/{key:path}", include_in_schema=False)
+async def local_storage(key: str) -> Response:
+    """Serve files from the local-filesystem storage backend (dev only).
+    With S3/MinIO configured, public_url() returns real presigned URLs and this
+    route is never hit."""
+    import mimetypes
+
+    from storage.service import get_storage
+
+    storage = get_storage()
+    if storage.is_s3 or not storage.exists(key):
+        raise HTTPException(404, "not found")
+    ctype = mimetypes.guess_type(key)[0] or "application/octet-stream"
+    return Response(storage.get_bytes(key), media_type=ctype)

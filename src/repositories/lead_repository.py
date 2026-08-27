@@ -48,6 +48,15 @@ class LeadRepository(BaseRepository[Lead]):
 class ViewingRepository(BaseRepository[Viewing]):
     model = Viewing
 
+    async def for_user(self, user_id: int, *, limit: int = 100) -> list[Viewing]:
+        stmt = (
+            select(Viewing)
+            .where(Viewing.user_id == user_id)
+            .order_by(Viewing.requested_at.desc())
+            .limit(limit)
+        )
+        return list((await self.session.execute(stmt)).scalars().all())
+
     async def for_developer(self, developer_id: int, *, limit: int = 100) -> list[Viewing]:
         stmt = (
             select(Viewing)

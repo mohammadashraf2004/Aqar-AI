@@ -77,6 +77,7 @@ class UnitOut(ORMModel):
     price_piastres: int
     currency: str
     maintenance_fee_piastres: int | None
+    images: list[str] = []
     status: UnitStatus
     delivery_date: _dt.date | None
     last_verified_at: _dt.datetime | None
@@ -89,6 +90,14 @@ class UnitOut(ORMModel):
     @property
     def price_egp(self) -> Decimal:
         return piastres_to_egp(self.price_piastres)
+
+    @computed_field
+    @property
+    def image_urls(self) -> list[str]:
+        from storage.service import get_storage
+
+        s = get_storage()
+        return [s.public_url(k) for k in self.images]
 
     @computed_field
     @property

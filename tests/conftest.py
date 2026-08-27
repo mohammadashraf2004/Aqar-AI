@@ -99,7 +99,12 @@ async def api(require_db):
     engine = create_async_engine(get_settings().ASYNC_DATABASE_URL, poolclass=NullPool)
     sm = async_sessionmaker(engine, expire_on_commit=False)
 
+    from fastapi.middleware.cors import CORSMiddleware
+
     app = FastAPI()
+    app.add_middleware(
+        CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"]
+    )
     app.include_router(api_router)
 
     async def _get_db():

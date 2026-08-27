@@ -57,6 +57,10 @@ class Project(Base, PKMixin, TimestampMixin):
     amenities: Mapped[list] = mapped_column(
         JSONB, default=jsonb_list, server_default="[]", nullable=False
     )
+    # object-storage keys for gallery images (frontend resolves to URLs)
+    images: Mapped[list] = mapped_column(
+        JSONB, default=jsonb_list, server_default="[]", nullable=False
+    )
 
     # Postgres FTS — maintained by trigger ``projects_search_vector_update``
     # (migration eaae6f607c77). See note on Unit.search_vector.
