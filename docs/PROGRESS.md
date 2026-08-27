@@ -14,7 +14,7 @@ Decisions are in `DECISIONS.md`.
 | 6 | RAG refactor → `KnowledgeRetrievalService`, hybrid retrieval, citations | ✅ done |
 | 7 | LangGraph: router + property/rag/investment agents, shared state, tools | ✅ done |
 | 8 | Developer portal: document ingestion, 3D upload → object storage | ✅ done |
-| 9 | Voice: Gemini Live, ephemeral tokens, tool bridge, resumption | ⬜ |
+| 9 | Voice: Gemini Live, ephemeral tokens, tool bridge, resumption | ✅ done (backend; live audio needs a key + frontend) |
 | 10 | Leads: scoring, viewing requests, developer routing | ⬜ |
 | 11 | Testing + observability: LangSmith, structured logs, domain metrics, CI | 🟡 structured logging + pytest scaffold in place |
 
@@ -238,10 +238,33 @@ Decisions are in `DECISIONS.md`.
   cascades vectors, GLB upload → `has_3d` + search filter + chat 3D preference,
   format/magic rejection, links + delete).
 
-## Next: Phase 9 — voice (Gemini Live)
+## Phase 9 — done (backend). See `docs/VOICE.md`.
 
-- `voice/gemini_live.py` (google-genai) + `services/voice/GeminiLiveService`:
-  ephemeral token minting, tool bridge (reuse `tools/registry.gemini_declarations`
-  + `call_tool`), synchronous tool-call loop, session resumption, transcription.
-- `POST /api/v1/voice/token` (authenticated); key never leaves the backend.
-- Shared state: voice uses the same `conversations` row + graph tools as text.
+- `voice/gemini_live.py` — isolates the `google-genai` surface:
+  `mint_ephemeral_token` (single-use, short-TTL, model-scoped;
+  `VoiceUnavailableError` 501/503 when the key/SDK can't) + `live_session_config`
+  (model / voice / AUDIO modality / transcription / resumption / tools). Key
+  stays server-side (spec §27).
+- `services/voice/service.py` — `GeminiLiveService`: `create_session_token`,
+  `execute_tool` (bridges to `tools.registry.call_tool` — **the same
+  implementations text uses**), `append_transcript` (gated by
+  `VOICE_STORE_TRANSCRIPTS`; no raw audio), `save_resumption_handle`. Operates
+  on the shared `conversations` row (spec §25, §34).
+- Voice system prompt: `stores/llm/templates/locales/{ar,en}/voice.py` —
+  concise, consultative, never-invent / never-calculate rules.
+- `api/routes/voice.py` — `GET /voice/config` (no key), `POST /voice/token`
+  (auth required), `POST /voice/tool-call`, `POST /voice/transcript`,
+  `POST /voice/resumption`.
+- 139 tests passing (10 new: declarations shape, bilingual prompt, config leaks
+  no key, token auth + 503-without-key + success-with-stub, tool-call runs the
+  real tool layer, create_lead persists, transcript+resumption persist,
+  voice↔text shared conversation state).
+- **Live bidirectional audio** still needs a real `GEMINI_API_KEY` + a browser
+  client (see `docs/VOICE.md`); everything else is covered offline.
+
+## Next: Phase 10 — leads
+
+- Flesh `LeadService.score_lead` (contact request, purchase timeline, viewing);
+  `POST /api/v1/leads`, `POST /api/v1/viewings`, `POST /api/v1/units/{id}/save`.
+- Developer lead inbox: `GET /api/v1/developer/{id}/leads` (+ status updates),
+  developer routing on lead creation.

@@ -135,6 +135,8 @@ class Settings(BaseSettings):
     GEMINI_LIVE_VOICE: str = "Aoede"
     GEMINI_LIVE_EPHEMERAL_TOKEN_TTL: int = 600  # seconds
     GEMINI_LIVE_SESSION_TTL: int = 1800  # seconds
+    GEMINI_LIVE_INPUT_SAMPLE_RATE: int = 16000
+    GEMINI_LIVE_OUTPUT_SAMPLE_RATE: int = 24000
     VOICE_STORE_TRANSCRIPTS: bool = True
     VOICE_STORE_AUDIO: bool = False
 
