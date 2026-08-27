@@ -8,7 +8,7 @@ Decisions are in `DECISIONS.md`.
 | 0 | Analysis, git, env, folder skeleton, dev tooling, characterization/unit tests | ✅ done |
 | 1 | Database: full domain schema + PostGIS + Alembic baseline; JWT + roles + auth API | ✅ done |
 | 2 | Developer inventory: repositories, CRUD, Excel/CSV import + validation | ✅ done |
-| 3 | Search: structured + PostGIS + FTS (`PropertySearchService`) | ⬜ |
+| 3 | Search: structured + PostGIS + FTS (`PropertySearchService`) | ✅ done |
 | 4 | Finance: deterministic payment-plan / affordability | ⬜ |
 | 5 | Recommendation: weighted deterministic scoring | ⬜ |
 | 6 | RAG refactor → `KnowledgeRetrievalService`, hybrid retrieval, citations | ⬜ |
@@ -97,8 +97,28 @@ Decisions are in `DECISIONS.md`.
 - 54 tests passing (22 new: inventory CRUD, verification stamping, ownership
   isolation, Excel preview/commit/reimport, money parsing).
 
-## Next: Phase 3 — search
+## Phase 3 — done
 
-- `PropertySearchService`: structured filters + PostGIS radius + Postgres FTS.
-- Migration for `search_vector` tsvector columns + GIN on `units` / `projects`.
-- `POST /api/v1/units/search` + `GET /api/v1/units` (natural params).
+- Migration `eaae6f607c77`: `search_vector tsvector` on `units` + `projects`,
+  maintained by BEFORE INSERT/UPDATE triggers (`to_tsvector('simple', …)` is not
+  IMMUTABLE so no GENERATED column), GIN indexes, existing-row backfill.
+- `InventoryService`: populates PostGIS `projects.location` from lat/lng on
+  create/update.
+- `services/property/service.py` — `PropertySearchService.search_units`:
+  structured filters (city/area/bedrooms[/min/max]/bathrooms/price/area/type/
+  finishing/delivery/developer/project/status), `has_3d`, PostGIS `ST_DWithin`
+  radius + `ST_Distance`, FTS via `websearch_to_tsquery` over unit+project
+  vectors with `ts_rank` relevance, sort (relevance/price/area/delivery/newest/
+  distance). Per-result `availability_label` (freshness, report §40).
+- `schemas/search.py`; `api/routes/search.py` — `POST /api/v1/units/search`
+  (full body) + `GET /api/v1/units` (query-param convenience).
+- `tests/conftest.py`: autouse `clean_db` truncation → isolated DB tests.
+- 64 tests passing (10 new: bedrooms/price/city/type filters, radius, FTS,
+  has_3d, sort, combinations, availability label).
+
+## Next: Phase 4 — finance
+
+- `services/finance/`: deterministic `calculate_payment_plan`,
+  `calculate_affordability`, down-payment / monthly / total-cost; monthly /
+  quarterly / semi-annual / annual / custom + maintenance + balloon.
+- `POST /api/v1/finance/payment-plan`, `/finance/affordability`.

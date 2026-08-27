@@ -3,13 +3,11 @@ from __future__ import annotations
 
 from logging.config import fileConfig
 
-from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+import models.db_schemes  # noqa: F401  (registers every ORM table on Base.metadata)
+from alembic import context
 from core.config import get_settings
-
-# Import every ORM module so Base.metadata is complete for --autogenerate.
-import models.db_schemes  # noqa: F401
 from database.base import Base
 
 config = context.config

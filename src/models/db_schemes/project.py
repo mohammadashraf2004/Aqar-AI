@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from geoalchemy2 import Geography
 from sqlalchemy import BigInteger, Date, ForeignKey, Index, Numeric, String, Text
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from core.enums import PhaseStatus, ProjectStatus, PropertyType
@@ -58,6 +58,10 @@ class Project(Base, PKMixin, TimestampMixin):
         JSONB, default=jsonb_list, server_default="[]", nullable=False
     )
 
+    # Postgres FTS — maintained by trigger ``projects_search_vector_update``
+    # (migration eaae6f607c77). See note on Unit.search_vector.
+    search_vector: Mapped[str | None] = mapped_column(TSVECTOR, nullable=True)
+
     developer: Mapped[Developer] = relationship(back_populates="projects")
     phases: Mapped[list[Phase]] = relationship(
         back_populates="project", cascade="all, delete-orphan"
@@ -71,7 +75,10 @@ class Project(Base, PKMixin, TimestampMixin):
     documents: Mapped[list[Document]] = relationship(back_populates="project")
 
     # GeoAlchemy2 auto-creates a GIST spatial index (idx_projects_location).
-    __table_args__ = (Index("ix_projects_city_area", "city", "area"),)
+    __table_args__ = (
+        Index("ix_projects_city_area", "city", "area"),
+        Index("ix_projects_search_vector", "search_vector", postgresql_using="gin"),
+    )
 
 
 class Phase(Base, PKMixin, TimestampMixin):

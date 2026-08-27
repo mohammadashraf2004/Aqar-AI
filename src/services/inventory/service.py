@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as _dt
 
+from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.enums import VerificationSource
@@ -37,6 +38,12 @@ def _now() -> _dt.datetime:
     return _dt.datetime.now(_dt.timezone.utc)
 
 
+def _point(lat, lng):
+    if lat is None or lng is None:
+        return None
+    return func.ST_SetSRID(func.ST_MakePoint(float(lng), float(lat)), 4326)
+
+
 class InventoryService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -60,6 +67,7 @@ class InventoryService:
         project = Project(
             developer_id=developer_id,
             starting_price_piastres=_piastres(data.starting_price),
+            location=_point(data.latitude, data.longitude),
             **data.model_dump(exclude={"starting_price"}),
         )
         await self.projects.add(project)
@@ -75,6 +83,8 @@ class InventoryService:
             project.starting_price_piastres = _piastres(patch.pop("starting_price"))
         for field, value in patch.items():
             setattr(project, field, value)
+        if "latitude" in patch or "longitude" in patch:
+            project.location = _point(project.latitude, project.longitude)
         await self.session.commit()
         return await self.projects.get_full(project.id)  # type: ignore[return-value]
 

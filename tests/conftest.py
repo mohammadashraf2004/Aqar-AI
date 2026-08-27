@@ -49,6 +49,35 @@ def require_db(db_available: bool) -> None:
         pytest.skip("no database reachable")
 
 
+_TRUNCATE_SKIP = {"alembic_version", "spatial_ref_sys"}
+
+
+@pytest.fixture(autouse=True)
+def clean_db(request, db_available: bool, db_url: str):
+    """Truncate all domain tables before each DB-backed test so tests are isolated."""
+    if not db_available:
+        yield
+        return
+    marks = {m.name for m in request.node.iter_markers()}
+    if "db" not in marks and "anyio" not in marks:
+        yield
+        return
+    import sqlalchemy as sa
+
+    eng = sa.create_engine(db_url)
+    with eng.begin() as c:
+        rows = c.execute(
+            sa.text(
+                "select tablename from pg_tables where schemaname='public'"
+            )
+        ).scalars().all()
+        targets = [t for t in rows if t not in _TRUNCATE_SKIP]
+        if targets:
+            c.execute(sa.text(f"TRUNCATE {', '.join(targets)} RESTART IDENTITY CASCADE"))
+    eng.dispose()
+    yield
+
+
 # ── API client + auth helpers (DB-backed) ──────────────────────
 @pytest_asyncio.fixture
 async def api(require_db):

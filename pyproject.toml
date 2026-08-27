@@ -2,7 +2,21 @@
 line-length = 100
 target-version = "py310"
 src = ["src", "tests"]
-extend-exclude = ["src/alembic/versions"]
+# Legacy tutorial code retired phase-by-phase (see docs/PROGRESS.md); not linted.
+extend-exclude = [
+    "src/alembic/versions",
+    "src/controllers",
+    "src/routes",
+    "src/stores",
+    "src/utils",
+    "src/helpers",
+    "src/models/ProjectModel.py",
+    "src/models/ChunkModel.py",
+    "src/models/AssetModel.py",
+    "src/models/BaseDataModel.py",
+    "src/models/__init__.py",
+    "src/models/enums",
+]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "N", "ASYNC"]

@@ -16,7 +16,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from core.enums import (
@@ -78,6 +78,12 @@ class Unit(Base, PKMixin, TimestampMixin):
         pg_enum(VerificationSource, "verification_source"), nullable=True
     )
 
+    # Postgres FTS (Phase 3). 'simple' config = no stemming — works for AR + EN
+    # keyword matching. Maintained by trigger ``units_search_vector_update``
+    # (migration eaae6f607c77); to_tsvector(regconfig,...) is not IMMUTABLE so a
+    # GENERATED column can't be used.
+    search_vector: Mapped[str | None] = mapped_column(TSVECTOR, nullable=True)
+
     project: Mapped[Project] = relationship(back_populates="units")
     phase: Mapped[Phase | None] = relationship(back_populates="units")
     payment_plans: Mapped[list[PaymentPlan]] = relationship(
@@ -92,6 +98,7 @@ class Unit(Base, PKMixin, TimestampMixin):
         Index("ix_units_project_status", "project_id", "status"),
         Index("ix_units_bedrooms_price", "bedrooms", "price_piastres"),
         Index("ix_units_status_avail_verified", "status", "availability_verified_at"),
+        Index("ix_units_search_vector", "search_vector", postgresql_using="gin"),
     )
 
 
