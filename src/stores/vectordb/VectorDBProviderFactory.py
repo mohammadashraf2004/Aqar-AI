@@ -11,6 +11,10 @@ class VectorDBProviderFactory:
 
     def create(self, provider: str):
         if provider == VectorDBEnums.QDRANT.value:
+            if QdrantDBProvider is None:
+                raise RuntimeError(
+                    "VECTOR_DB_BACKEND=QDRANT but qdrant-client is not installed (D3: pgvector is the supported backend)"
+                )
             qdrant_db_client = self.base_controller.get_database_path(db_name=self.config.VECTOR_DB_PATH)
 
             return QdrantDBProvider(

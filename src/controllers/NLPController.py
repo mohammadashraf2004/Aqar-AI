@@ -19,11 +19,11 @@ class NLPController(BaseController):
         return f"collection_{self.vectordb_client.default_vector_size}_{project_id}".strip()
     
     async def reset_vector_db_collection(self, project: Project):
-        collection_name = self.create_collection_name(project_id=project.project_id)
+        collection_name = self.create_collection_name(project_id=project.id)
         return await self.vectordb_client.delete_collection(collection_name=collection_name)
     
     async def get_vector_db_collection_info(self, project: Project):
-        collection_name = self.create_collection_name(project_id=project.project_id)
+        collection_name = self.create_collection_name(project_id=project.id)
         collection_info = await self.vectordb_client.get_collection_info(collection_name=collection_name)
 
         return json.loads(
@@ -35,7 +35,7 @@ class NLPController(BaseController):
                                    do_reset: bool = False):
         
         # step1: get collection name
-        collection_name = self.create_collection_name(project_id=project.project_id)
+        collection_name = self.create_collection_name(project_id=project.id)
 
         # step2: manage items
         texts = [ c.chunk_text for c in chunks ]
@@ -65,7 +65,7 @@ class NLPController(BaseController):
 
         # step1: get collection name
         query_vector = None
-        collection_name = self.create_collection_name(project_id=project.project_id)
+        collection_name = self.create_collection_name(project_id=project.id)
 
         # step2: get text embedding vector
         vectors = self.embedding_client.embed_text(text=text, 

@@ -74,7 +74,7 @@ async def upload_data(request: Request, project_id: int, file: UploadFile,
     )
 
     asset_resource = Asset(
-        asset_project_id=project.project_id,
+        kb_id=project.id,
         asset_type=AssetTypeEnum.FILE.value,
         asset_name=file_id,
         asset_size=os.path.getsize(file_path)
@@ -118,7 +118,7 @@ async def process_endpoint(request: Request, project_id: int, process_request: P
     project_files_ids = {}
     if process_request.file_id:
         asset_record = await asset_model.get_asset_record(
-            asset_project_id=project.project_id,
+            asset_project_id=project.id,
             asset_name=process_request.file_id
         )
 
@@ -138,7 +138,7 @@ async def process_endpoint(request: Request, project_id: int, process_request: P
         
 
         project_files = await asset_model.get_all_project_assets(
-            asset_project_id=project.project_id,
+            asset_project_id=project.id,
             asset_type=AssetTypeEnum.FILE.value,
         )
 
@@ -166,12 +166,12 @@ async def process_endpoint(request: Request, project_id: int, process_request: P
 
     if do_reset == 1:
         # delete associated vectors collection
-        collection_name = nlp_controller.create_collection_name(project_id=project.project_id)
+        collection_name = nlp_controller.create_collection_name(project_id=project.id)
         _ = await request.app.vectordb_client.delete_collection(collection_name=collection_name)
 
         # delete associated chunks
         _ = await chunk_model.delete_chunks_by_project_id(
-            project_id=project.project_id
+            project_id=project.id
         )
 
     for asset_id, file_id in project_files_ids.items():
@@ -202,8 +202,8 @@ async def process_endpoint(request: Request, project_id: int, process_request: P
                 chunk_text=chunk.page_content,
                 chunk_metadata=chunk.metadata,
                 chunk_order=i+1,
-                chunk_project_id=project.project_id,
-                chunk_asset_id=asset_id
+                kb_id=project.id,
+                asset_id=asset_id
             )
             for i, chunk in enumerate(file_chunks)
         ]

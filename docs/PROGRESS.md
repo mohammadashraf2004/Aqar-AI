@@ -1,0 +1,64 @@
+# Migration progress
+
+Tracks the phased plan from `ARCHITECTURE_MIGRATION_REPORT.md` §11 / spec §47.
+Decisions are in `DECISIONS.md`.
+
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | Analysis, git, env, folder skeleton, dev tooling, characterization/unit tests | ✅ done |
+| 1 | Database: full domain schema + PostGIS + Alembic baseline; JWT + roles core | 🟡 in progress — schema + migration + `core.security` done; auth dependencies/routes pending |
+| 2 | Developer inventory: repositories, CRUD, Excel/CSV import + validation | ⬜ not started |
+| 3 | Search: structured + PostGIS + FTS (`PropertySearchService`) | ⬜ |
+| 4 | Finance: deterministic payment-plan / affordability | ⬜ |
+| 5 | Recommendation: weighted deterministic scoring | ⬜ |
+| 6 | RAG refactor → `KnowledgeRetrievalService`, hybrid retrieval, citations | ⬜ |
+| 7 | LangGraph: router + property/rag/investment agents, shared state, tools | ⬜ |
+| 8 | Developer portal: document ingestion, 3D upload → object storage | ⬜ |
+| 9 | Voice: Gemini Live, ephemeral tokens, tool bridge, resumption | ⬜ |
+| 10 | Leads: scoring, viewing requests, developer routing | ⬜ |
+| 11 | Testing + observability: LangSmith, structured logs, domain metrics, CI | 🟡 structured logging + pytest scaffold in place |
+
+## Phase 0 — done
+
+- `git init`, baseline commit on `master`, work on `feat/real-estate-mvp`.
+- `.gitattributes` (LF), root `.gitignore` (secrets, data, caches).
+- `realestate-mvp` conda env (Python 3.10); `src/requirements.txt` rewritten
+  (psycopg3, langgraph, google-genai, boto3, pandas, structlog…; motor/pydantic-mongo removed);
+  `requirements-dev.txt` (pytest, ruff, mypy, factory-boy).
+- Folder skeleton under `src/` per report §6: `core/ database/ repositories/ services/*
+  tools/ agents/* graph/ ingestion/* storage/ voice/ api/*` (+ `__init__.py`).
+- `pyproject.toml`: ruff + pytest + mypy config.
+- Dead code removed: legacy `minirag/` schemes+alembic, `models/enums/DataBaseEnum.py`,
+  Mongo imports in `ChunkModel`/`AssetModel`.
+- Tests: `tests/` with `test_money`, `test_enums`, `test_security`, `test_app_smoke`,
+  `test_schema_migrations` (DB tests self-skip when no DB). **26 passing.**
+
+## Phase 1 — done so far
+
+- `core/config.py` — one grouped `Settings`, `SecretStr` keys, `@lru_cache`,
+  CWD-independent `.env` resolution, computed async/sync DB URLs.
+- `core/enums.py` — every domain enum (lowercase-valued `StrEnum`).
+- `core/money.py` — integer-piastres money helpers (D11).
+- `core/logging.py` — structlog, secret redaction.
+- `core/security.py` — argon2/bcrypt hashing, JWT access/refresh encode+decode.
+- `database/base.py` (shared `Base`, naming convention, PK/Timestamp mixins),
+  `database/session.py` (async engine, `get_db`, `session_scope`).
+- `models/db_schemes/` — 16 ORM models: developers, projects, phases, units,
+  payment_plans, unit_visualizations, documents, knowledge_bases (was `projects`, D2),
+  assets, chunks, users, developer_members, leads, viewings, saved_units, conversations.
+  PostGIS `geography` on projects; inventory-verification columns on units;
+  legacy read-alias properties for the still-mounted RAG routes.
+- `src/alembic/` — async-aware env pulling URL+metadata from the app; hand-finished
+  baseline migration `6ddabd2db29f` (extensions + shared ENUM pre-create).
+  `alembic upgrade head` / `downgrade base` both clean; ORM matches head (drift test green).
+- `docker/postgres/` — `pgvector + PostGIS` image (`realestate-postgres:17`), initdb extensions.
+- `main.py` — `lifespan` (was deprecated `on_event`); legacy RAG routers still mounted;
+  hook for `api.router` when it lands.
+
+### Phase 1 remaining
+
+- `api/dependencies/auth.py`: `get_current_user`, `require_role`, developer scoping.
+- `api/routes/auth.py`: register / login / refresh.
+- `repositories/user_repository.py`, `developer_repository.py`.
+- `docker-compose.yml`: swap to `realestate-postgres`, add `minio` + `redis`.
+- Seed script (default platform admin + demo developer).

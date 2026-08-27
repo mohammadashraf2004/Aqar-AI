@@ -52,7 +52,7 @@ async def index_project(request: Request, project_id: int, push_request: PushReq
     idx = 0
 
     # create collection if not exists
-    collection_name = nlp_controller.create_collection_name(project_id=project.project_id)
+    collection_name = nlp_controller.create_collection_name(project_id=project.id)
 
     _ = await request.app.vectordb_client.create_collection(
         collection_name=collection_name,
@@ -61,11 +61,11 @@ async def index_project(request: Request, project_id: int, push_request: PushReq
     )
 
     # setup batching
-    total_chunks_count = await chunk_model.get_total_chunks_count(project_id=project.project_id)
+    total_chunks_count = await chunk_model.get_total_chunks_count(project_id=project.id)
     pbar = tqdm(total=total_chunks_count, desc="Vector Indexing", position=0)
 
     while has_records:
-        page_chunks = await chunk_model.get_poject_chunks(project_id=project.project_id, page_no=page_no)
+        page_chunks = await chunk_model.get_poject_chunks(project_id=project.id, page_no=page_no)
         if len(page_chunks):
             page_no += 1
         

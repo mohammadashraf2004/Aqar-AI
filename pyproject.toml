@@ -1,0 +1,31 @@
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+extend-exclude = ["src/alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "N", "ASYNC"]
+ignore = ["E501", "B008", "N805"]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]
+"tests/*" = ["N802", "N803"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+addopts = "-q --strict-markers"
+markers = [
+    "unit: fast, no external services",
+    "db: requires a Postgres (PostGIS + pgvector) database",
+    "integration: requires external APIs (OpenAI/Cohere/Gemini/S3)",
+]
+
+[tool.mypy]
+python_version = "3.10"
+mypy_path = "src"
+ignore_missing_imports = true
+plugins = []
