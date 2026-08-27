@@ -10,7 +10,7 @@ Decisions are in `DECISIONS.md`.
 | 2 | Developer inventory: repositories, CRUD, Excel/CSV import + validation | ✅ done |
 | 3 | Search: structured + PostGIS + FTS (`PropertySearchService`) | ✅ done |
 | 4 | Finance: deterministic payment-plan / affordability | ✅ done |
-| 5 | Recommendation: weighted deterministic scoring | ⬜ |
+| 5 | Recommendation: weighted deterministic scoring | ✅ done |
 | 6 | RAG refactor → `KnowledgeRetrievalService`, hybrid retrieval, citations | ⬜ |
 | 7 | LangGraph: router + property/rag/investment agents, shared state, tools | ⬜ |
 | 8 | Developer portal: document ingestion, 3D upload → object storage | ⬜ |
@@ -134,11 +134,30 @@ Decisions are in `DECISIONS.md`.
   maintenance separation, custom schedule, date advance, affordability binding
   cases, endpoint smoke + validation).
 
-## Next: Phase 5 — recommendation
+## Phase 5 — done
 
-- `services/recommendation/`: deterministic weighted scoring
-  (Financial 30 / Location 20 / Unit 15 / Payment 15 / Delivery 10 /
-  Developer 5 / Investment 5; configurable). Output score + reasons +
-  matched/mismatched + confidence. Unavailable never recommended; stale
-  handled per `INVENTORY_STALE_EXCLUDES_FROM_RECO`.
-- `POST /api/v1/recommendations`.
+- `schemas/preferences.py`: `UserPreferences` (budget / down / monthly /
+  locations / bedrooms / types / purpose / delivery / finishing / wants_3d) —
+  shared by recommendations, conversation state, leads.
+- `services/recommendation/service.py` — `RecommendationService`:
+  * candidate set from explicit `unit_ids` OR a *permissive* search derived
+    from preferences (budget ×1.3, bedrooms ±1; location left to scoring).
+  * hard rules: only `available`; stale excluded per
+    `INVENTORY_STALE_EXCLUDES_FROM_RECO`.
+  * 7 weighted sub-scores (financial / location / unit / payment / delivery /
+    developer / investment), weights from `RECO_WEIGHT_*` (normalised).
+  * per-unit `score`, `confidence`, `reasons`, `matched`/`mismatched`,
+    `breakdown`; investment note tagged ESTIMATE. LLM never sets the score.
+- `repositories/unit_repository.get_many_full`.
+- `schemas/recommendation.py`; `api/routes/recommendation.py` —
+  `POST /api/v1/recommendations`.
+- 86 tests passing (6 new: ranking + ordering, unavailable excluded, stale
+  excluded, over-budget penalty, location weighting, explicit ids, wants_3d).
+
+## Next: Phase 6 — RAG refactor
+
+- Wrap legacy `NLPController` RAG in `services/knowledge/KnowledgeRetrievalService`;
+  characterization test first.
+- Fix splitter bugs; add chunk metadata (developer/project/document/type/lang/page).
+- Hybrid retrieval: vector + Postgres FTS + metadata filter → RRF merge →
+  optional rerank → context + citations. `search_project_knowledge` tool shape.

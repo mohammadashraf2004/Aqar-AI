@@ -9,6 +9,7 @@ from api.routes import catalog as catalog_routes
 from api.routes import developer as developer_routes
 from api.routes import finance as finance_routes
 from api.routes import health as health_routes
+from api.routes import recommendation as recommendation_routes
 from api.routes import search as search_routes
 from core.config import get_settings
 
@@ -19,6 +20,7 @@ api_router.include_router(admin_routes.router)
 api_router.include_router(developer_routes.router)
 api_router.include_router(search_routes.router)
 api_router.include_router(finance_routes.router)
+api_router.include_router(recommendation_routes.router)
 api_router.include_router(catalog_routes.router)
 
 # Phase 5+ routers are appended here as they land:

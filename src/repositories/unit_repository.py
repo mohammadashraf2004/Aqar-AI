@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from core.enums import UnitStatus
+from models.db_schemes.project import Project
 from models.db_schemes.unit import Unit, UnitVisualization
 from repositories.base import BaseRepository
 
@@ -28,6 +29,20 @@ class UnitRepository(BaseRepository[Unit]):
 
     async def by_number(self, project_id: int, unit_number: str) -> Unit | None:
         return await self.get_by(project_id=project_id, unit_number=unit_number)
+
+    async def get_many_full(self, ids: Sequence[int]) -> list[Unit]:
+        if not ids:
+            return []
+        stmt = (
+            select(Unit)
+            .where(Unit.id.in_(list(ids)))
+            .options(
+                selectinload(Unit.visualization),
+                selectinload(Unit.payment_plans),
+                selectinload(Unit.project).selectinload(Project.developer),
+            )
+        )
+        return list((await self.session.execute(stmt)).scalars().all())
 
     async def existing_numbers(self, project_id: int, numbers: Iterable[str]) -> set[str]:
         numbers = list(numbers)
