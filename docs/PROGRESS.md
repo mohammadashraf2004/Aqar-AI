@@ -9,7 +9,7 @@ Decisions are in `DECISIONS.md`.
 | 1 | Database: full domain schema + PostGIS + Alembic baseline; JWT + roles + auth API | ✅ done |
 | 2 | Developer inventory: repositories, CRUD, Excel/CSV import + validation | ✅ done |
 | 3 | Search: structured + PostGIS + FTS (`PropertySearchService`) | ✅ done |
-| 4 | Finance: deterministic payment-plan / affordability | ⬜ |
+| 4 | Finance: deterministic payment-plan / affordability | ✅ done |
 | 5 | Recommendation: weighted deterministic scoring | ⬜ |
 | 6 | RAG refactor → `KnowledgeRetrievalService`, hybrid retrieval, citations | ⬜ |
 | 7 | LangGraph: router + property/rag/investment agents, shared state, tools | ⬜ |
@@ -116,9 +116,29 @@ Decisions are in `DECISIONS.md`.
 - 64 tests passing (10 new: bedrooms/price/city/type filters, radius, FTS,
   has_3d, sort, combinations, availability label).
 
-## Next: Phase 4 — finance
+## Phase 4 — done
 
-- `services/finance/`: deterministic `calculate_payment_plan`,
-  `calculate_affordability`, down-payment / monthly / total-cost; monthly /
-  quarterly / semi-annual / annual / custom + maintenance + balloon.
-- `POST /api/v1/finance/payment-plan`, `/finance/affordability`.
+- `services/finance/service.py` — pure, deterministic, integer-piastres:
+  * `calculate_payment_plan`: down payment (% or amount) + regular instalments
+    (monthly / quarterly / semi-annual / annual) or a `custom` milestone
+    schedule, optional balloon, separate maintenance. Schedule reconciles
+    exactly to price; final instalment absorbs the rounding remainder; due
+    dates advance from `start_date` with month-end clamping. FACT/ESTIMATE
+    `notes`.
+  * `calculate_affordability`: interest-free model — max unit price from
+    monthly budget × term and available down payment, discounted for assumed
+    maintenance; every assumption tagged, result marked ESTIMATE.
+- `schemas/finance.py`; `api/routes/finance.py` — `POST /api/v1/finance/
+  payment-plan`, `POST /api/v1/finance/affordability`.
+- 80 tests passing (16 new: every frequency, remainder handling, balloon,
+  maintenance separation, custom schedule, date advance, affordability binding
+  cases, endpoint smoke + validation).
+
+## Next: Phase 5 — recommendation
+
+- `services/recommendation/`: deterministic weighted scoring
+  (Financial 30 / Location 20 / Unit 15 / Payment 15 / Delivery 10 /
+  Developer 5 / Investment 5; configurable). Output score + reasons +
+  matched/mismatched + confidence. Unavailable never recommended; stale
+  handled per `INVENTORY_STALE_EXCLUDES_FROM_RECO`.
+- `POST /api/v1/recommendations`.
