@@ -151,6 +151,13 @@ class Settings(BaseSettings):
     INVENTORY_FRESHNESS_DAYS: int = 14
     INVENTORY_STALE_EXCLUDES_FROM_RECO: bool = True
 
+    # ─────────────────────────── Investment assumptions ────────
+    # All ESTIMATE / ASSUMPTION — never presented as guaranteed (spec §18, §39).
+    ASSUMED_GROSS_RENTAL_YIELD: float = 0.06
+    ASSUMED_VACANCY_RATE: float = 0.10
+    ASSUMED_MGMT_COST_RATE: float = 0.08  # of gross rent
+    ASSUMED_ANNUAL_APPRECIATION: float = 0.10
+
     # ─────────────────────────── Recommendation weights ────────
     # Must sum to 1.0 (validated by RecommendationService at load).
     RECO_WEIGHT_FINANCIAL: float = 0.30

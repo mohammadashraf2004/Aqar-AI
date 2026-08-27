@@ -45,6 +45,25 @@ async def get_current_user(
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
+_oauth2_optional = OAuth2PasswordBearer(
+    tokenUrl=f"{get_settings().API_PREFIX}/auth/login", auto_error=False
+)
+
+
+async def get_current_user_optional(
+    token: Annotated[str | None, Depends(_oauth2_optional)], session: DbSession
+) -> User | None:
+    if not token:
+        return None
+    try:
+        payload = decode_token(token, expected_type="access")
+    except jwt.PyJWTError:
+        return None
+    return await UserRepository(session).get_with_memberships(int(payload["sub"]))
+
+
+OptionalUser = Annotated[User | None, Depends(get_current_user_optional)]
+
 
 def require_role(*roles: UserRole):
     allowed = set(roles)

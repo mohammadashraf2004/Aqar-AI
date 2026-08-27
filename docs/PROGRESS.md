@@ -12,7 +12,7 @@ Decisions are in `DECISIONS.md`.
 | 4 | Finance: deterministic payment-plan / affordability | ✅ done |
 | 5 | Recommendation: weighted deterministic scoring | ✅ done |
 | 6 | RAG refactor → `KnowledgeRetrievalService`, hybrid retrieval, citations | ✅ done |
-| 7 | LangGraph: router + property/rag/investment agents, shared state, tools | ⬜ |
+| 7 | LangGraph: router + property/rag/investment agents, shared state, tools | ✅ done |
 | 8 | Developer portal: document ingestion, 3D upload → object storage | ⬜ |
 | 9 | Voice: Gemini Live, ephemeral tokens, tool bridge, resumption | ⬜ |
 | 10 | Leads: scoring, viewing requests, developer routing | ⬜ |
@@ -180,13 +180,40 @@ Decisions are in `DECISIONS.md`.
 - 100 tests passing (15 new: hybrid ranking, metadata filter, no-support
   refusal, grounded+cited answers, splitter behaviour).
 
-## Next: Phase 7 — LangGraph
+## Phase 7 — done
 
-- `graph/real_estate_graph.py`: `ConversationState`, router node → property /
-  rag / investment agent nodes (multi-agent allowed) → tool executor →
-  aggregate → respond; Postgres checkpointer.
-- `tools/`: typed wrappers over the Phase 2–6 services
-  (`search_units`, `get_unit_details`, `calculate_payment_plan`,
-  `calculate_affordability`, `compare_units`, `search_project_knowledge`,
-  `calculate_investment_metrics`, `create_lead`, `request_viewing`, …).
-- `POST /api/v1/chat`.
+- `services/investment/service.py` — deterministic `calculate_investment_metrics`
+  (price/m² FACT; rental yield / ROI / 5-yr projection ESTIMATE/ASSUMPTION, all
+  labelled), `InvestmentService.market_comparables` (from DB),
+  `compare_investment_options`.
+- `tools/` — typed wrappers over the Phase 2–6 services + `tools/registry.py`
+  (`SPECS`, `call_tool`, `gemini_declarations()` for Phase 9). Agents call
+  tools; tools call services; nothing reaches for globals.
+- `services/leads/service.py` — `LeadService` (create/update + deterministic
+  `score_lead`, viewing requests, developer routing, save-unit).
+- `agents/extract.py` — rule-based AR+EN NL → `UserPreferences` (budget / down /
+  monthly / bedrooms / locations / types / 3D / purpose / area).
+- `agents/router/router.py` — AR+EN intent router → ordered agent list
+  (property → investment → rag → lead; multi-agent turns supported).
+- `agents/{property,investment,rag,lead}/agent.py` — node bodies.
+- `graph/real_estate_graph.py` — LangGraph `StateGraph`:
+  `extract → router → property → investment → rag → lead → respond`; each agent
+  a no-op unless routed. `graph/respond.py` builds a grounded summary (LLM only
+  rephrases, never adds facts).
+- `services/conversation/service.py` — runs the graph, persists shared
+  text/voice state on the `conversations` row (spec §34). Postgres checkpointer
+  = later enhancement (state is persisted manually for now).
+- `api/routes/chat.py` — `POST /api/v1/chat` (anonymous or authed).
+  `api/dependencies/auth.py` gains `OptionalUser`.
+- 118 tests passing (18 new: extraction AR/EN, routing cases from spec §44,
+  end-to-end chat — search / property+investment / session persistence +
+  viewing→lead / RAG no-info refusal).
+
+## Next: Phase 8 — developer portal (docs + 3D)
+
+- `storage/`: S3/MinIO client, presigned upload URLs.
+- Document upload → chunk (`split_text`) → `chunks` rows → `index_chunk_rows`;
+  `Document` status lifecycle.
+- 3D upload: validate GLB/GLTF → object storage → `unit_visualizations` row
+  (never into PG/RAG). `POST /developer/.../units/{id}/visualization`,
+  `POST /developer/.../documents`.
