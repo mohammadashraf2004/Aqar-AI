@@ -1,0 +1,11 @@
+{
+  "name": "re-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["shared", "mobile", "portal"],
+  "scripts": {
+    "gen:types": "npm --workspace shared run gen",
+    "typecheck": "npm --workspace shared run typecheck && npm --workspace portal run typecheck && npm --workspace mobile run typecheck",
+    "lint": "npm --workspace shared run lint && npm --workspace portal run lint && npm --workspace mobile run lint"
+  }
+}

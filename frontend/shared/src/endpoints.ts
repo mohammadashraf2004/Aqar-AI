@@ -1,0 +1,169 @@
+/**
+ * Typed endpoint helpers layered over an `ApiClient`. One function per backend
+ * route the frontends use — keeps URLs + shapes in one place.
+ */
+import type { ApiClient } from "./client";
+import type {
+  AffordabilityRequest,
+  AffordabilityResult,
+  ChatRequest,
+  ChatResponse,
+  DeveloperAnalytics,
+  DeveloperOut,
+  DocumentOut,
+  ImportReport,
+  LeadCreate,
+  LeadOut,
+  LeadStatusUpdate,
+  PaymentPlanCalcRequest,
+  PaymentPlanCalcResult,
+  PaymentPlanCreate,
+  PaymentPlanOut,
+  ProjectCreate,
+  ProjectOut,
+  ProjectUpdate,
+  RecommendationRequest,
+  RecommendationResponse,
+  TokenPair,
+  UnitCreate,
+  UnitOut,
+  UnitSearchRequest,
+  UnitSearchResponse,
+  UnitUpdate,
+  UserOut,
+  UserPreferences,
+  ViewingCreate,
+  ViewingOut,
+  VisualizationLinks,
+  VisualizationOut,
+  VoiceConfig,
+  VoiceTokenResponse,
+} from "./schema";
+
+const P = "/api/v1";
+
+export function endpoints(api: ApiClient) {
+  return {
+    auth: {
+      register: (email: string, password: string, extra: Record<string, unknown> = {}) =>
+        api.post<UserOut>(`${P}/auth/register`, { email, password, ...extra }, { anonymous: true }),
+      login: (email: string, password: string) =>
+        api.post<TokenPair>(`${P}/auth/login/json`, { email, password }, { anonymous: true }),
+      refresh: (refresh_token: string) =>
+        api.post<TokenPair>(`${P}/auth/refresh`, { refresh_token }, { anonymous: true }),
+      me: () => api.get<UserOut>(`${P}/auth/me`),
+    },
+
+    me: {
+      preferences: () => api.get<UserPreferences>(`${P}/me/preferences`),
+      setPreferences: (p: Partial<UserPreferences>) =>
+        api.patch<UserPreferences>(`${P}/me/preferences`, p),
+      leads: () => api.get<LeadOut[]>(`${P}/me/leads`),
+      viewings: () => api.get<ViewingOut[]>(`${P}/me/viewings`),
+      savedUnits: () => api.get<number[]>(`${P}/me/saved-units`),
+    },
+
+    catalog: {
+      searchUnits: (body: UnitSearchRequest) =>
+        api.post<UnitSearchResponse>(`${P}/units/search`, body, { anonymous: true }),
+      unit: (id: number) => api.get<UnitOut>(`${P}/units/${id}`, { anonymous: true }),
+      project: (id: number) => api.get<ProjectOut>(`${P}/projects/${id}`, { anonymous: true }),
+      projectUnits: (id: number, query?: Record<string, string | number>) =>
+        api.get<UnitOut[]>(`${P}/projects/${id}/units`, { anonymous: true, query }),
+      developer: (id: number) =>
+        api.get<DeveloperOut>(`${P}/developers/${id}`, { anonymous: true }),
+    },
+
+    ai: {
+      chat: (body: ChatRequest) => api.post<ChatResponse>(`${P}/chat`, body),
+      recommend: (body: RecommendationRequest) =>
+        api.post<RecommendationResponse>(`${P}/recommendations`, body),
+    },
+
+    finance: {
+      paymentPlan: (body: PaymentPlanCalcRequest) =>
+        api.post<PaymentPlanCalcResult>(`${P}/finance/payment-plan`, body, { anonymous: true }),
+      affordability: (body: AffordabilityRequest) =>
+        api.post<AffordabilityResult>(`${P}/finance/affordability`, body, { anonymous: true }),
+    },
+
+    engagement: {
+      save: (unitId: number) => api.post<{ saved_unit_id: number }>(`${P}/units/${unitId}/save`),
+      unsave: (unitId: number) => api.del<void>(`${P}/units/${unitId}/save`),
+      createLead: (body: LeadCreate) => api.post<LeadOut>(`${P}/leads`, body),
+      requestViewing: (body: ViewingCreate) => api.post<ViewingOut>(`${P}/viewings`, body),
+    },
+
+    voice: {
+      config: () => api.get<VoiceConfig>(`${P}/voice/config`, { anonymous: true }),
+      token: (session_id?: string, language: "ar" | "en" = "ar") =>
+        api.post<VoiceTokenResponse>(`${P}/voice/token`, { session_id, language }),
+      toolCall: (session_id: string, name: string, args: Record<string, unknown>) =>
+        api.post<{ name: string; result: unknown }>(`${P}/voice/tool-call`, {
+          session_id,
+          name,
+          args,
+        }),
+      transcript: (session_id: string, role: "user" | "assistant", text: string) =>
+        api.post<void>(`${P}/voice/transcript`, { session_id, role, text }),
+      resumption: (session_id: string, handle: string | null) =>
+        api.post<void>(`${P}/voice/resumption`, { session_id, handle }),
+    },
+
+    developer: (devId: number) => ({
+      analytics: () => api.get<DeveloperAnalytics>(`${P}/developer/${devId}/analytics`),
+      projects: () => api.get<ProjectOut[]>(`${P}/developer/${devId}/projects`),
+      createProject: (body: ProjectCreate) =>
+        api.post<ProjectOut>(`${P}/developer/${devId}/projects`, body),
+      updateProject: (pid: number, body: ProjectUpdate) =>
+        api.patch<ProjectOut>(`${P}/developer/${devId}/projects/${pid}`, body),
+      units: (pid: number, query?: Record<string, string | number>) =>
+        api.get<UnitOut[]>(`${P}/developer/${devId}/projects/${pid}/units`, { query }),
+      createUnit: (pid: number, body: UnitCreate) =>
+        api.post<UnitOut>(`${P}/developer/${devId}/projects/${pid}/units`, body),
+      updateUnit: (pid: number, uid: number, body: UnitUpdate) =>
+        api.patch<UnitOut>(`${P}/developer/${devId}/projects/${pid}/units/${uid}`, body),
+      deleteUnit: (pid: number, uid: number) =>
+        api.del<void>(`${P}/developer/${devId}/projects/${pid}/units/${uid}`),
+      createPaymentPlan: (pid: number, body: PaymentPlanCreate) =>
+        api.post<PaymentPlanOut>(`${P}/developer/${devId}/projects/${pid}/payment-plans`, body),
+      importInventory: (pid: number, form: FormData, dryRun: boolean) =>
+        api.upload<ImportReport>(
+          `${P}/developer/${devId}/projects/${pid}/inventory/import`,
+          form,
+          { query: { dry_run: dryRun } },
+        ),
+      documents: (pid: number) =>
+        api.get<DocumentOut[]>(`${P}/developer/${devId}/projects/${pid}/documents`),
+      uploadDocument: (pid: number, form: FormData) =>
+        api.upload<DocumentOut>(`${P}/developer/${devId}/projects/${pid}/documents`, form),
+      deleteDocument: (pid: number, did: number) =>
+        api.del<void>(`${P}/developer/${devId}/projects/${pid}/documents/${did}`),
+      uploadUnitModel: (pid: number, uid: number, form: FormData) =>
+        api.upload<VisualizationOut>(
+          `${P}/developer/${devId}/projects/${pid}/units/${uid}/visualization/model`,
+          form,
+        ),
+      setVisualizationLinks: (pid: number, uid: number, body: VisualizationLinks) =>
+        api.patch<VisualizationOut>(
+          `${P}/developer/${devId}/projects/${pid}/units/${uid}/visualization`,
+          body,
+        ),
+      addProjectImage: (pid: number, form: FormData) =>
+        api.upload<string[]>(`${P}/developer/${devId}/projects/${pid}/images`, form),
+      addUnitImage: (pid: number, uid: number, form: FormData) =>
+        api.upload<string[]>(
+          `${P}/developer/${devId}/projects/${pid}/units/${uid}/images`,
+          form,
+        ),
+      leads: (status?: string) =>
+        api.get<LeadOut[]>(`${P}/developer/${devId}/leads`, { query: { status } }),
+      lead: (lid: number) => api.get<LeadOut>(`${P}/developer/${devId}/leads/${lid}`),
+      updateLead: (lid: number, body: LeadStatusUpdate) =>
+        api.patch<LeadOut>(`${P}/developer/${devId}/leads/${lid}`, body),
+      viewings: () => api.get<ViewingOut[]>(`${P}/developer/${devId}/viewings`),
+    }),
+  };
+}
+
+export type Endpoints = ReturnType<typeof endpoints>;
