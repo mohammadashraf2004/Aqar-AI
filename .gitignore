@@ -19,6 +19,7 @@ env/
 # Project data / assets (bytes live in object storage, not git)
 src/assets/files/
 src/assets/database/
+src/assets/storage/
 qdrant_db/
 *.sqlite3
 
