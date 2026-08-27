@@ -4,15 +4,27 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+)
 
 from api.dependencies.auth import DbSession, current_developer_id
+from core.enums import DocumentType, Language
 from repositories.project_repository import ProjectRepository
 from repositories.unit_repository import UnitRepository
+from schemas.document import DocumentOut
 from schemas.inventory import ImportReport
 from schemas.payment_plan import PaymentPlanCreate, PaymentPlanOut
 from schemas.project import PhaseCreate, PhaseOut, ProjectCreate, ProjectOut, ProjectUpdate
 from schemas.unit import UnitCreate, UnitOut, UnitUpdate
+from schemas.visualization import VisualizationLinks, VisualizationOut
 from services.inventory.importer import InventoryImporter
 from services.inventory.service import InventoryError, InventoryService
 
@@ -153,3 +165,175 @@ async def import_inventory(
         )
     except InventoryError as exc:
         _raise(exc)
+
+
+# ── documents (RAG ingestion) ─────────────────────────────────
+def _ingestion(request: Request, session):
+    from services.knowledge.ingest import DocumentIngestionService
+
+    if not hasattr(request.app, "embedding_client") or not hasattr(request.app, "vectordb_client"):
+        raise HTTPException(503, "knowledge subsystem not initialised")
+    return DocumentIngestionService(
+        session,
+        embedding_client=request.app.embedding_client,
+        vectordb_client=request.app.vectordb_client,
+    )
+
+
+@router.post("/projects/{project_id}/documents", response_model=DocumentOut, status_code=201)
+async def upload_document(
+    developer_id: DevId,
+    project_id: int,
+    request: Request,
+    session: DbSession,
+    file: UploadFile,
+    title: str | None = Form(default=None),
+    document_type: DocumentType = Form(default=DocumentType.OTHER),
+    language: Language | None = Form(default=None),
+) -> DocumentOut:
+    from services.inventory.service import InventoryService
+    from services.knowledge.ingest import IngestError
+
+    try:
+        await InventoryService(session)._owned_project(developer_id, project_id)
+    except InventoryError as exc:
+        _raise(exc)
+    content = await file.read()
+    try:
+        doc = await _ingestion(request, session).ingest(
+            developer_id=developer_id,
+            project_id=project_id,
+            title=title or (file.filename or "document"),
+            document_type=document_type,
+            language=language,
+            content=content,
+            filename=file.filename or "document.txt",
+            content_type=file.content_type,
+        )
+    except IngestError as exc:
+        raise HTTPException(exc.status_code, str(exc)) from exc
+    return DocumentOut.model_validate(doc)
+
+
+@router.get("/projects/{project_id}/documents", response_model=list[DocumentOut])
+async def list_documents(
+    developer_id: DevId, project_id: int, session: DbSession
+) -> list[DocumentOut]:
+    from repositories.knowledge_base_repository import (
+        DocumentRepository,
+        KnowledgeBaseRepository,
+    )
+    from services.inventory.service import InventoryService
+
+    try:
+        await InventoryService(session)._owned_project(developer_id, project_id)
+    except InventoryError as exc:
+        _raise(exc)
+    kb = await KnowledgeBaseRepository(session).for_project(project_id)
+    if kb is None:
+        return []
+    docs = await DocumentRepository(session).for_kb(kb.id)
+    return [DocumentOut.model_validate(d) for d in docs]
+
+
+@router.delete("/projects/{project_id}/documents/{document_id}", status_code=204)
+async def delete_document(
+    developer_id: DevId,
+    project_id: int,
+    document_id: int,
+    request: Request,
+    session: DbSession,
+) -> Response:
+    from repositories.knowledge_base_repository import DocumentRepository
+    from services.inventory.service import InventoryService
+
+    try:
+        await InventoryService(session)._owned_project(developer_id, project_id)
+    except InventoryError as exc:
+        _raise(exc)
+    doc = await DocumentRepository(session).get(document_id)
+    if doc is None or doc.project_id != project_id:
+        raise HTTPException(404, "document not found")
+    await _ingestion(request, session).delete(document_id)
+    return Response(status_code=204)
+
+
+# ── 3D / visualization ────────────────────────────────────────
+def _viz_service(session):
+    from services.inventory.visualization import VisualizationService
+
+    return VisualizationService(session)
+
+
+def _viz_out(row, svc) -> VisualizationOut:
+    return VisualizationOut(
+        unit_id=row.unit_id,
+        has_3d=row.has_3d,
+        model_format=row.model_format,
+        model_url=svc.model_url(row),
+        floor_plan_url=row.floor_plan_url,
+        thumbnail_url=row.thumbnail_url,
+        virtual_tour_url=row.virtual_tour_url,
+        visualization_status=row.visualization_status,
+    )
+
+
+@router.post(
+    "/projects/{project_id}/units/{unit_id}/visualization/model",
+    response_model=VisualizationOut,
+    status_code=201,
+)
+async def upload_unit_model(
+    developer_id: DevId,
+    project_id: int,
+    unit_id: int,
+    session: DbSession,
+    file: UploadFile,
+) -> VisualizationOut:
+    svc = _viz_service(session)
+    content = await file.read()
+    try:
+        row = await svc.set_model(
+            developer_id=developer_id, project_id=project_id, unit_id=unit_id,
+            content=content, filename=file.filename or "model.glb",
+        )
+    except InventoryError as exc:
+        _raise(exc)
+    return _viz_out(row, svc)
+
+
+@router.patch(
+    "/projects/{project_id}/units/{unit_id}/visualization",
+    response_model=VisualizationOut,
+)
+async def set_unit_visualization_links(
+    developer_id: DevId,
+    project_id: int,
+    unit_id: int,
+    body: VisualizationLinks,
+    session: DbSession,
+) -> VisualizationOut:
+    svc = _viz_service(session)
+    try:
+        row = await svc.set_links(
+            developer_id=developer_id, project_id=project_id, unit_id=unit_id,
+            floor_plan_url=body.floor_plan_url, thumbnail_url=body.thumbnail_url,
+            virtual_tour_url=body.virtual_tour_url,
+        )
+    except InventoryError as exc:
+        _raise(exc)
+    return _viz_out(row, svc)
+
+
+@router.delete(
+    "/projects/{project_id}/units/{unit_id}/visualization", status_code=204
+)
+async def delete_unit_visualization(
+    developer_id: DevId, project_id: int, unit_id: int, session: DbSession
+) -> Response:
+    svc = _viz_service(session)
+    try:
+        await svc.delete(developer_id=developer_id, project_id=project_id, unit_id=unit_id)
+    except InventoryError as exc:
+        _raise(exc)
+    return Response(status_code=204)

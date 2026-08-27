@@ -36,12 +36,12 @@ class GraphDeps:
     knowledge_service: object | None = None
     llm: object | None = None  # generation client, optional
 
-    def tool_context(self):
+    def tool_context(self, kb_id: int | None = None):
         from tools.context import ToolContext
 
         return ToolContext(
             session=self.session,
             user_id=self.user_id,
-            kb_id=self.kb_id,
+            kb_id=kb_id if kb_id is not None else self.kb_id,
             knowledge_service=self.knowledge_service,
         )

@@ -146,6 +146,11 @@ class Settings(BaseSettings):
     S3_SECRET_KEY: SecretStr | None = None
     S3_PUBLIC_BASE_URL: str | None = None  # CDN / public prefix for read URLs
     S3_PRESIGN_EXPIRE_SECONDS: int = 900
+    # Local-filesystem fallback when no S3 credentials are configured (dev/tests).
+    LOCAL_STORAGE_DIR: str = "assets/storage"
+    DOC_MAX_MB: int = 25
+    MODEL_3D_MAX_MB: int = 80
+    MODEL_3D_ALLOWED_FORMATS: list[str] = Field(default_factory=lambda: ["glb", "gltf"])
 
     # ─────────────────────────── Inventory freshness ───────────
     INVENTORY_FRESHNESS_DAYS: int = 14

@@ -13,7 +13,7 @@ Decisions are in `DECISIONS.md`.
 | 5 | Recommendation: weighted deterministic scoring | ✅ done |
 | 6 | RAG refactor → `KnowledgeRetrievalService`, hybrid retrieval, citations | ✅ done |
 | 7 | LangGraph: router + property/rag/investment agents, shared state, tools | ✅ done |
-| 8 | Developer portal: document ingestion, 3D upload → object storage | ⬜ |
+| 8 | Developer portal: document ingestion, 3D upload → object storage | ✅ done |
 | 9 | Voice: Gemini Live, ephemeral tokens, tool bridge, resumption | ⬜ |
 | 10 | Leads: scoring, viewing requests, developer routing | ⬜ |
 | 11 | Testing + observability: LangSmith, structured logs, domain metrics, CI | 🟡 structured logging + pytest scaffold in place |
@@ -209,11 +209,39 @@ Decisions are in `DECISIONS.md`.
   end-to-end chat — search / property+investment / session persistence +
   viewing→lead / RAG no-info refusal).
 
-## Next: Phase 8 — developer portal (docs + 3D)
+## Phase 8 — done
 
-- `storage/`: S3/MinIO client, presigned upload URLs.
-- Document upload → chunk (`split_text`) → `chunks` rows → `index_chunk_rows`;
-  `Document` status lifecycle.
-- 3D upload: validate GLB/GLTF → object storage → `unit_visualizations` row
-  (never into PG/RAG). `POST /developer/.../units/{id}/visualization`,
-  `POST /developer/.../documents`.
+- `storage/service.py` — `StorageService`: S3/MinIO via boto3 when credentials
+  are set, else a local-filesystem backend (dev/tests, offline). `make_key`,
+  put/get/exists/delete, presigned + public URLs.
+- `ingestion/documents/extract.py` — PDF (PyMuPDF, per-page) + text/csv/md text
+  extraction.
+- `services/knowledge/ingest.py` — `DocumentIngestionService.ingest`: store raw
+  bytes → `Document`(processing) + `Asset` + `DataChunk` rows (metadata: page /
+  source / type / language / developer / project) → **commit** → embed +
+  `index_chunk_rows` → `Document`(indexed). `.delete` removes chunks + the
+  document's vector rows + the object.
+- `repositories/knowledge_base_repository.py` — `KnowledgeBaseRepository.
+  get_or_create/for_project`, `DocumentRepository`, `DataChunkRepository`.
+- `services/inventory/visualization.py` — `VisualizationService`: validate
+  format (glb/gltf) + size + `glTF` magic → object storage → upsert
+  `unit_visualizations` row. **3D bytes never touch Postgres or RAG.** Also
+  floor-plan / thumbnail / virtual-tour link setters, delete.
+- `agents/rag/agent.py` — resolves a project's KB id at run time so chat RAG
+  works once a doc is uploaded. `ConversationService._deps` builds the
+  knowledge service whenever the app has the clients.
+- Routes on `api/routes/developer.py`: `POST/GET/DELETE .../documents`,
+  `POST .../units/{id}/visualization/model`, `PATCH .../visualization`,
+  `DELETE .../visualization`. `schemas/document.py`, `schemas/visualization.py`.
+- Tests (`tests/_fakes.py`, `api_kb` fixture): 129 passing (11 new — storage
+  round-trip, ingest→indexed→retrievable, RAG-in-chat after upload, doc delete
+  cascades vectors, GLB upload → `has_3d` + search filter + chat 3D preference,
+  format/magic rejection, links + delete).
+
+## Next: Phase 9 — voice (Gemini Live)
+
+- `voice/gemini_live.py` (google-genai) + `services/voice/GeminiLiveService`:
+  ephemeral token minting, tool bridge (reuse `tools/registry.gemini_declarations`
+  + `call_tool`), synchronous tool-call loop, session resumption, transcription.
+- `POST /api/v1/voice/token` (authenticated); key never leaves the backend.
+- Shared state: voice uses the same `conversations` row + graph tools as text.

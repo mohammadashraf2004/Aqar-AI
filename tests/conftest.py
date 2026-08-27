@@ -131,43 +131,89 @@ def _auth(tokens: dict) -> dict:
     return {"Authorization": f"Bearer {tokens['access_token']}"}
 
 
-@pytest_asyncio.fixture
-async def platform_admin(api):
-    """A logged-in PLATFORM_ADMIN. Promotes the fresh user directly in the DB."""
+async def bootstrap_platform_admin(client) -> dict:
     from sqlalchemy import update
 
     from core.enums import UserRole
     from models.db_schemes.user import User
 
     email = f"admin-{uuid.uuid4().hex[:8]}@example.com"
-    await _register(api, email)
-    sm = api._sessionmaker
-    async with sm() as s:
+    await _register(client, email)
+    async with client._sessionmaker() as s:
         await s.execute(update(User).where(User.email == email).values(role=UserRole.PLATFORM_ADMIN))
         await s.commit()
-    tokens = await _login(api, email)
-    return {"email": email, "headers": _auth(tokens)}
+    return {"email": email, "headers": _auth(await _login(client, email))}
 
 
-@pytest_asyncio.fixture
-async def developer_ctx(api, platform_admin):
-    """A developer + a DEVELOPER_ADMIN member logged in. Returns ids + headers."""
+async def bootstrap_developer_ctx(client, admin: dict | None = None) -> dict:
+    admin = admin or await bootstrap_platform_admin(client)
     slug = f"dev-{uuid.uuid4().hex[:8]}"
-    r = await api.post(
-        "/api/v1/admin/developers",
-        headers=platform_admin["headers"],
+    r = await client.post(
+        "/api/v1/admin/developers", headers=admin["headers"],
         json={"name": f"Dev {slug}", "slug": slug},
     )
     assert r.status_code == 201, r.text
     developer_id = r.json()["id"]
-
     member_email = f"member-{uuid.uuid4().hex[:8]}@example.com"
-    await _register(api, member_email)
-    r = await api.post(
-        f"/api/v1/admin/developers/{developer_id}/members",
-        headers=platform_admin["headers"],
+    await _register(client, member_email)
+    r = await client.post(
+        f"/api/v1/admin/developers/{developer_id}/members", headers=admin["headers"],
         json={"email": member_email, "role": "developer_admin"},
     )
     assert r.status_code == 201, r.text
-    tokens = await _login(api, member_email)
+    tokens = await _login(client, member_email)
     return {"developer_id": developer_id, "headers": _auth(tokens), "email": member_email}
+
+
+@pytest_asyncio.fixture
+async def api_kb(require_db):
+    """Like ``api`` but with fake embedding / real pgvector / fake LLM attached to
+    ``app`` so document-ingestion and RAG-in-chat routes work offline."""
+    import httpx
+    from fastapi import FastAPI
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.pool import NullPool
+    from tests._fakes import FakeEmbedding, FakeGeneration
+
+    from api.dependencies.auth import get_db
+    from api.router import api_router
+    from core.config import get_settings
+    from stores.vectordb.providers.PGVectorProvider import PGVectorProvider
+
+    engine = create_async_engine(get_settings().ASYNC_DATABASE_URL, poolclass=NullPool)
+    sm = async_sessionmaker(engine, expire_on_commit=False)
+
+    app = FastAPI()
+    app.include_router(api_router)
+    app.embedding_client = FakeEmbedding()
+    app.generation_client = FakeGeneration()
+    app.vectordb_client = PGVectorProvider(
+        db_client=sm, default_vector_size=FakeEmbedding.embedding_size,
+        distance_method="cosine", index_threshold=10_000,
+    )
+
+    async def _get_db():
+        async with sm() as s:
+            yield s
+
+    app.dependency_overrides[get_db] = _get_db
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
+        c._sessionmaker = sm  # type: ignore[attr-defined]
+        yield c
+    await engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def platform_admin(api):
+    return await bootstrap_platform_admin(api)
+
+
+@pytest_asyncio.fixture
+async def developer_ctx(api, platform_admin):
+    return await bootstrap_developer_ctx(api, platform_admin)
+
+
+@pytest_asyncio.fixture
+async def developer_ctx_kb(api_kb):
+    return await bootstrap_developer_ctx(api_kb)

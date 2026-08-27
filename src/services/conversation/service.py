@@ -42,7 +42,9 @@ class ConversationService:
     def _deps(self, user_id: int | None, kb_id: int | None) -> GraphDeps:
         knowledge_service = None
         llm = None
-        if self.app is not None and hasattr(self.app, "embedding_client") and kb_id is not None:
+        if self.app is not None and hasattr(self.app, "embedding_client") and hasattr(
+            self.app, "vectordb_client"
+        ):
             from services.knowledge.service import KnowledgeRetrievalService
 
             knowledge_service = KnowledgeRetrievalService.from_app(self.app, self.session)
