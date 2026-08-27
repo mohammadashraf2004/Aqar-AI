@@ -10,6 +10,7 @@ from core.enums import LeadStatus
 from core.money import egp_to_piastres
 from models.db_schemes.lead import Lead, SavedUnit, Viewing
 from models.db_schemes.unit import Unit
+from repositories.lead_repository import LeadRepository
 from schemas.preferences import UserPreferences
 
 
@@ -17,26 +18,40 @@ def _p(egp) -> int | None:
     return None if egp is None else egp_to_piastres(egp)
 
 
-def score_lead(lead: Lead, *, has_viewing: bool = False) -> float:
+def score_lead(lead: Lead, *, has_viewing: bool = False, has_contact: bool = False) -> float:
     """0..100 deterministic lead score (spec §23)."""
     score = 0.0
     if lead.budget_piastres:
-        score += 20
+        score += 18
     if lead.down_payment_piastres:
-        score += 15
+        score += 14
     if lead.monthly_budget_piastres:
-        score += 10
+        score += 8
     if lead.bedrooms is not None or lead.property_type:
-        score += 10
+        score += 8
     if lead.preferred_locations:
-        score += 10
+        score += 8
     if lead.selected_units:
-        score += 15
+        score += 14
     if lead.buying_timeline:
         score += 10
+    if _timeline_is_soon(lead.buying_timeline):
+        score += 4
     if has_viewing:
         score += 10
-    return min(score, 100.0)
+    if has_contact:
+        score += 6
+    return round(min(score, 100.0), 2)
+
+
+def _timeline_is_soon(timeline: str | None) -> bool:
+    if not timeline:
+        return False
+    t = timeline.lower()
+    return any(
+        k in t
+        for k in ("now", "asap", "immediate", "this month", "1 month", "حالا", "فورا", "قريب", "الشهر")
+    )
 
 
 class LeadService:
@@ -65,13 +80,15 @@ class LeadService:
                 )
             ).scalars().first()
         if lead is None:
-            lead = Lead(user_id=user_id)
+            lead = Lead(
+                user_id=user_id, preferred_locations=[], selected_units=[], selected_projects=[]
+            )
             self.session.add(lead)
 
         lead.budget_piastres = _p(prefs.budget) or lead.budget_piastres
         lead.down_payment_piastres = _p(prefs.down_payment) or lead.down_payment_piastres
         lead.monthly_budget_piastres = _p(prefs.monthly_budget) or lead.monthly_budget_piastres
-        lead.preferred_locations = prefs.locations or lead.preferred_locations
+        lead.preferred_locations = prefs.locations or lead.preferred_locations or []
         lead.bedrooms = prefs.bedrooms if prefs.bedrooms is not None else lead.bedrooms
         lead.property_type = (
             prefs.property_types[0].value if prefs.property_types else lead.property_type
@@ -100,8 +117,9 @@ class LeadService:
         if lead.lead_score >= 60 and lead.status == LeadStatus.NEW:
             lead.status = LeadStatus.QUALIFIED
         await self.session.commit()
-        await self.session.refresh(lead)
-        return lead
+        from core.observability import LEADS_CREATED
+        LEADS_CREATED.inc()
+        return await LeadRepository(self.session).get_full(lead.id)  # type: ignore[return-value]
 
     async def request_viewing(
         self,
@@ -115,6 +133,11 @@ class LeadService:
         lead_id: int | None = None,
     ) -> Viewing:
         dev_id = await self._developer_for_unit(unit_id) if unit_id else None
+        if dev_id is None and project_id is not None:
+            from models.db_schemes.project import Project
+
+            proj = await self.session.get(Project, project_id)
+            dev_id = proj.developer_id if proj else None
         if lead_id is None and user_id is not None:
             lead = (
                 await self.session.execute(
@@ -139,10 +162,28 @@ class LeadService:
                 lead.status = LeadStatus.VIEWING_SCHEDULED
                 if dev_id and not lead.developer_id:
                     lead.developer_id = dev_id
-                lead.lead_score = score_lead(lead, has_viewing=True)
+                lead.lead_score = score_lead(
+                    lead, has_viewing=True, has_contact=bool(contact_phone)
+                )
         await self.session.commit()
         await self.session.refresh(viewing)
+        from core.observability import VIEWINGS_REQUESTED
+        VIEWINGS_REQUESTED.inc()
         return viewing
+
+    async def update_lead(
+        self, lead_id: int, *, status: LeadStatus | None = None, notes: str | None = None
+    ) -> Lead | None:
+        lead = await self.session.get(Lead, lead_id)
+        if lead is None:
+            return None
+        if status is not None:
+            lead.status = status
+        if notes is not None:
+            lead.notes = notes
+        await self.session.commit()
+        await self.session.refresh(lead)
+        return lead
 
     async def save_unit(self, *, user_id: int, unit_id: int) -> SavedUnit:
         existing = (

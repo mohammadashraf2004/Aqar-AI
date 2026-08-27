@@ -15,8 +15,8 @@ Decisions are in `DECISIONS.md`.
 | 7 | LangGraph: router + property/rag/investment agents, shared state, tools | ✅ done |
 | 8 | Developer portal: document ingestion, 3D upload → object storage | ✅ done |
 | 9 | Voice: Gemini Live, ephemeral tokens, tool bridge, resumption | ✅ done (backend; live audio needs a key + frontend) |
-| 10 | Leads: scoring, viewing requests, developer routing | ⬜ |
-| 11 | Testing + observability: LangSmith, structured logs, domain metrics, CI | 🟡 structured logging + pytest scaffold in place |
+| 10 | Leads: scoring, viewing requests, developer routing | ✅ done |
+| 11 | Testing + observability: LangSmith, structured logs, domain metrics, CI | ✅ done |
 
 ## Phase 0 — done
 
@@ -262,9 +262,38 @@ Decisions are in `DECISIONS.md`.
 - **Live bidirectional audio** still needs a real `GEMINI_API_KEY` + a browser
   client (see `docs/VOICE.md`); everything else is covered offline.
 
-## Next: Phase 10 — leads
+## Phase 10 — done
 
-- Flesh `LeadService.score_lead` (contact request, purchase timeline, viewing);
-  `POST /api/v1/leads`, `POST /api/v1/viewings`, `POST /api/v1/units/{id}/save`.
-- Developer lead inbox: `GET /api/v1/developer/{id}/leads` (+ status updates),
-  developer routing on lead creation.
+- `LeadService`: `score_lead` (budget / down / monthly / requirements / locations
+  / selected units / timeline [+ soon bonus] / viewing / contact), `update_lead`
+  (status + notes), viewing developer-routing from unit **or** project.
+- `repositories/lead_repository.py` — `LeadRepository` (for_user / for_developer,
+  eager viewings), `ViewingRepository.for_developer`, `SavedUnitRepository`.
+- `api/routes/leads.py` — `POST /leads`, `POST /viewings`, `GET /me/leads`,
+  `POST|DELETE /units/{id}/save`, `GET /me/saved-units`.
+- Developer inbox on `developer.py` — `GET /developer/{id}/leads` (status
+  filter), `GET .../leads/{id}`, `PATCH .../leads/{id}`, `GET .../viewings`
+  (all `current_developer_id`-scoped).
+- 8 lead tests (scoring, user attach, viewing→routing→inbox, developer scoping,
+  status update, save/unsave, auth + validation).
+
+## Phase 11 — done
+
+- `core/observability.py` — Prometheus domain metrics (`tool_calls_total`
+  + latency, `agent_runs_total`, `chat_turns_total`, `rag_retrievals_total`,
+  `recommendations_total`, `leads_created_total`, `viewings_requested_total`,
+  `voice_tokens_minted_total`, `documents_ingested_total`); `observe_tool`
+  wraps every `call_tool`. `configure_langsmith()` (opt-in via
+  `LANGSMITH_TRACING` + key) called from lifespan.
+- `core/middleware.py` — `RequestContextMiddleware`: request-id + method + path
+  bound to structlog contextvars, completion logged with latency/status.
+- `/metrics` moved off the obscure path; nginx restricts it to localhost;
+  `prometheus.yml` updated.
+- `.github/workflows/ci.yml` — builds the pgvector+PostGIS image, runs it,
+  `ruff check`, `alembic upgrade head` + `alembic check` (drift gate), full
+  `pytest`. The misnamed `.github/.workflows/` is removed.
+- 4 observability tests.
+
+**MVP backend complete** — 151 tests passing, ruff clean, migrations
+reversible with zero drift. See `docs/DONE.md` for the definition-of-done
+checklist.

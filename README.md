@@ -67,6 +67,12 @@ ruff check src tests
 
 ## Status
 
-MVP build is phased (`docs/PROGRESS.md`). Done: Phase 0 (foundation) and Phase 1
-(domain schema + migrations + auth). The legacy RAG endpoints (`/api/v1/nlp/*`,
-`/api/v1/data/*`) stay mounted until the Phase 6 RAG refactor.
+**MVP backend complete** — all 11 phases (`docs/PROGRESS.md`), **151 tests
+passing**, ruff clean, migrations reversible with zero ORM drift. Definition-of-
+done checklist in `docs/DONE.md`; voice client contract in `docs/VOICE.md`.
+
+Needs a frontend (chat / voice UI, 3D viewer) and real API keys
+(`OPENAI_API_KEY`, `COHERE_API_KEY`, `GEMINI_API_KEY`) for live LLM + voice.
+The legacy RAG endpoints (`/api/v1/nlp/*`, `/api/v1/data/*`) are still mounted
+and now run on the migrated schema; retire them once the frontend no longer
+calls them.

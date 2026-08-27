@@ -38,6 +38,9 @@ def _guarded(name: str, fn):
     async def node(state: ConversationState, config) -> dict:
         if name not in state.get("route", []):
             return {}
+        from core.observability import AGENT_RUNS
+
+        AGENT_RUNS.labels(agent=name).inc()
         return await fn(state, _deps(config))
 
     node.__name__ = f"{name}_node"

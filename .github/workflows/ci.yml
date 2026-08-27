@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main, develop, "feat/**"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    env:
+      POSTGRES_USERNAME: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_MAIN_DATABASE: realestate
+      JWT_SECRET: ci-secret
+      GENERATION_BACKEND: OPENAI
+      EMBEDDING_BACKEND: COHERE
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Postgres image (pgvector + PostGIS)
+        run: docker build -t realestate-postgres:17 -f docker/postgres/Dockerfile .
+
+      - name: Start Postgres
+        run: |
+          docker run -d --name pg \
+            -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=realestate \
+            -p 5432:5432 realestate-postgres:17
+          for i in $(seq 1 30); do
+            docker exec pg pg_isready -U postgres && break
+            sleep 2
+          done
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint
+        run: ruff check src tests
+
+      - name: Migrate
+        working-directory: src
+        run: alembic upgrade head
+
+      - name: Alembic drift check
+        working-directory: src
+        run: alembic check
+
+      - name: Tests
+        run: pytest -m "not integration" -q
+
+      - name: Postgres logs on failure
+        if: failure()
+        run: docker logs pg

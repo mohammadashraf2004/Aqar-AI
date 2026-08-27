@@ -137,11 +137,14 @@ SPECS: dict[str, ToolSpec] = {
 
 
 async def call_tool(name: str, ctx: ToolContext, **kwargs) -> dict:
+    from core.observability import observe_tool
+
     spec = SPECS.get(name)
     if spec is None:
         return {"error": f"unknown tool {name!r}"}
     try:
-        return await spec.fn(ctx, **kwargs)
+        with observe_tool(name):
+            return await spec.fn(ctx, **kwargs)
     except TypeError as exc:
         return {"error": f"bad arguments for {name}: {exc}"}
 

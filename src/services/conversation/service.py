@@ -78,6 +78,9 @@ class ConversationService:
             "message": message,
             "preferences": (conv.state or {}).get("preferences", {}),
         }
+        from core.observability import CHAT_TURNS
+
+        CHAT_TURNS.labels(channel=channel.value).inc()
         graph = get_graph()
         result = await graph.ainvoke(
             state_in, config={"configurable": {"deps": self._deps(user_id, kb_id)}}

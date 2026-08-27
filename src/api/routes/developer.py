@@ -16,17 +16,19 @@ from fastapi import (
 )
 
 from api.dependencies.auth import DbSession, current_developer_id
-from core.enums import DocumentType, Language
+from core.enums import DocumentType, Language, LeadStatus
 from repositories.project_repository import ProjectRepository
 from repositories.unit_repository import UnitRepository
 from schemas.document import DocumentOut
 from schemas.inventory import ImportReport
+from schemas.lead import LeadOut, LeadStatusUpdate, ViewingOut
 from schemas.payment_plan import PaymentPlanCreate, PaymentPlanOut
 from schemas.project import PhaseCreate, PhaseOut, ProjectCreate, ProjectOut, ProjectUpdate
 from schemas.unit import UnitCreate, UnitOut, UnitUpdate
 from schemas.visualization import VisualizationLinks, VisualizationOut
 from services.inventory.importer import InventoryImporter
 from services.inventory.service import InventoryError, InventoryService
+from services.leads.service import LeadService
 
 router = APIRouter(prefix="/developer/{developer_id}", tags=["developer"])
 
@@ -337,3 +339,58 @@ async def delete_unit_visualization(
     except InventoryError as exc:
         _raise(exc)
     return Response(status_code=204)
+
+
+# ── lead inbox (spec §23) ─────────────────────────────────────
+@router.get("/leads", response_model=list[LeadOut])
+async def developer_leads(
+    developer_id: DevId,
+    session: DbSession,
+    status: LeadStatus | None = None,
+    limit: int = Query(100, le=500),
+    offset: int = 0,
+) -> list[LeadOut]:
+    from repositories.lead_repository import LeadRepository
+
+    rows = await LeadRepository(session).for_developer(
+        developer_id, status=status, limit=limit, offset=offset
+    )
+    return [LeadOut.model_validate(x) for x in rows]
+
+
+@router.get("/leads/{lead_id}", response_model=LeadOut)
+async def developer_lead_detail(
+    developer_id: DevId, lead_id: int, session: DbSession
+) -> LeadOut:
+    from repositories.lead_repository import LeadRepository
+
+    lead = await LeadRepository(session).get_full(lead_id)
+    if lead is None or lead.developer_id != developer_id:
+        raise HTTPException(404, "lead not found")
+    return LeadOut.model_validate(lead)
+
+
+@router.patch("/leads/{lead_id}", response_model=LeadOut)
+async def developer_update_lead(
+    developer_id: DevId, lead_id: int, body: LeadStatusUpdate, session: DbSession
+) -> LeadOut:
+    from repositories.lead_repository import LeadRepository
+
+    lead = await LeadRepository(session).get(lead_id)
+    if lead is None or lead.developer_id != developer_id:
+        raise HTTPException(404, "lead not found")
+    updated = await LeadService(session).update_lead(
+        lead_id, status=body.status, notes=body.notes
+    )
+    full = await LeadRepository(session).get_full(updated.id)
+    return LeadOut.model_validate(full)
+
+
+@router.get("/viewings", response_model=list[ViewingOut])
+async def developer_viewings(
+    developer_id: DevId, session: DbSession, limit: int = Query(100, le=500)
+) -> list[ViewingOut]:
+    from repositories.lead_repository import ViewingRepository
+
+    rows = await ViewingRepository(session).for_developer(developer_id, limit=limit)
+    return [ViewingOut.model_validate(v) for v in rows]

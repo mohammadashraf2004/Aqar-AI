@@ -103,6 +103,8 @@ class RecommendationService:
                 )
             )
 
+        from core.observability import RECOMMENDATIONS
+        RECOMMENDATIONS.inc()
         scored.sort(key=lambda t: t[0], reverse=True)
         return RecommendationResponse(
             total_considered=total_considered,

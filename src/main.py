@@ -9,6 +9,8 @@ from fastapi import FastAPI
 
 from core.config import get_settings
 from core.logging import configure_logging, get_logger
+from core.middleware import RequestContextMiddleware
+from core.observability import configure_langsmith
 from database.session import dispose_engine, get_sessionmaker
 from stores.llm.LLMProviderFactory import LLMProviderFactory
 from stores.llm.templates.template_parser import TemplateParser
@@ -22,6 +24,7 @@ logger = get_logger(__name__)
 async def lifespan(app: FastAPI):
     settings = get_settings()
     configure_logging(settings)
+    configure_langsmith()
 
     # Shared async session factory (new + legacy code).
     app.db_client = get_sessionmaker()
@@ -58,6 +61,7 @@ async def lifespan(app: FastAPI):
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title=settings.APP_NAME, version=settings.APP_VERSION, lifespan=lifespan)
+    app.add_middleware(RequestContextMiddleware)
     setup_metrics(app)
 
     # Legacy routers (retired phase-by-phase).

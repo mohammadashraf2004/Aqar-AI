@@ -47,6 +47,8 @@ class GeminiLiveService:
             system_instruction=self.system_instruction(language),
             tool_declarations=gemini_declarations(),
         )
+        from core.observability import VOICE_TOKENS
+        VOICE_TOKENS.inc()
         s = get_settings()
         return {
             "token": tok.token,

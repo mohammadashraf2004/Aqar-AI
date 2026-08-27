@@ -128,6 +128,8 @@ class DocumentIngestionService:
 
             doc.status = DocumentStatus.INDEXED
             await self.session.commit()
+            from core.observability import INGEST_DOCS
+            INGEST_DOCS.labels(status="indexed").inc()
             await self.session.refresh(doc)
             log.info("ingest.indexed", document_id=doc.id, chunks=len(chunk_rows))
             return doc

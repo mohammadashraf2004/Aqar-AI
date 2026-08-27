@@ -52,6 +52,9 @@ class KnowledgeRetrievalService:
         self, kb_id: int, query: str, *, filters: KnowledgeFilters | None = None, top_k: int = 6
     ) -> KnowledgeRetrieval:
         chunks = await self.retriever.retrieve(kb_id, query, filters=filters, top_k=top_k)
+        from core.observability import RAG_RETRIEVALS
+
+        RAG_RETRIEVALS.labels(has_support=str(bool(chunks)).lower()).inc()
         return KnowledgeRetrieval(query=query, has_support=bool(chunks), chunks=chunks)
 
     # ── answer ───────────────────────────────────────────────────
