@@ -17,9 +17,12 @@
     "@types/three": "0.166.0",
     "nativewind": "4.1.23",
     "react-native-css-interop": "0.1.22",
-    "react-native": "0.76.9"
+    "react-native": "0.76.9",
+    "schema-utils": "3.3.0",
+    "ajv-keywords": "3.5.2"
   },
   "comments": {
-    "react-native-at-root": "Declared here only to force a single hoisted copy. NativeWind's `declare module \"react-native\"` lives in react-native-css-interop at the root; if react-native resolves to mobile/node_modules instead, the augmentation can't bind and every `className` prop becomes a type error."
+    "react-native-at-root": "Declared here only to force a single hoisted copy. NativeWind's `declare module \"react-native\"` lives in react-native-css-interop at the root; if react-native resolves to mobile/node_modules instead, the augmentation can't bind and every `className` prop becomes a type error.",
+    "ajv-subtree": "ESLint pins ajv 6, but schema-utils@4 pulls ajv-keywords@5 which needs ajv 8 — npm hoists ajv 6 and does NOT nest a v8 copy, so expo-router's config plugin dies with MODULE_NOT_FOUND on 'ajv/dist/compile/codegen'. It broke the EAS build at the 'Read app config' phase. Pinning schema-utils/ajv-keywords to their ajv-6 generation keeps the whole subtree consistent."
   }
 }
