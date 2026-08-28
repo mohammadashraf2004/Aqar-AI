@@ -19,6 +19,11 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "//": "EXPO_PUBLIC_* is baked into the bundle at build time, and .env is gitignored so EAS never sees it — it must live here. This is the dev machine's LAN address: a phone on the same Wi-Fi can reach it, but it is NOT a production value. Re-check with `Get-NetIPAddress` if the router hands out a new one.",
+        "EXPO_PUBLIC_API_URL": "http://192.168.1.9:5000",
+        "EXPO_PUBLIC_API_VERSION": "v1"
       }
     },
     "production": {
