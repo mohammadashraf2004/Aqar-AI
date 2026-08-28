@@ -76,3 +76,25 @@ Needs a frontend (chat / voice UI, 3D viewer) and real API keys
 The legacy RAG endpoints (`/api/v1/nlp/*`, `/api/v1/data/*`) are still mounted
 and now run on the migrated schema; retire them once the frontend no longer
 calls them.
+
+1 · Backend (the SecretStr crash is fixed)
+
+
+cd "/mnt/d/realstate agent/mini-rag-tut-015/src"
+conda activate realstate
+uvicorn main:app --host 0.0.0.0 --port 5000 --reload
+Wait for Application startup complete. → check http://localhost:5000/docs
+
+2 · Developer portal
+
+
+cd "/mnt/d/realstate agent/mini-rag-tut-015/frontend/portal"
+npm run dev
+Open http://192.168.246.42:3001 — not localhost:3001. That port's WSL relay is broken; the IP works (I verified: login form renders, route guards redirect correctly).
+
+3 · Buyer mobile app
+
+
+cd "/mnt/d/realstate agent/mini-rag-tut-015/frontend/mobile"
+npx expo start -c
+Press w → http://localhost:8081 (this port's forwarding does work). First bundle after -c takes 2–4 min; after that it's seconds.

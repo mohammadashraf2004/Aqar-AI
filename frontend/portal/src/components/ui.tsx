@@ -1,70 +1,134 @@
 "use client";
 
+import { AlertCircle, Inbox, Loader2, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { type ButtonHTMLAttributes, type ReactNode } from "react";
 
 import { normalizeError } from "@re/shared";
 
-export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+/* ── Surfaces ────────────────────────────────────────────────────────────── */
+
+export function Card({
+  children,
+  className = "",
+  padded = true,
+}: {
+  children: ReactNode;
+  className?: string;
+  padded?: boolean;
+}) {
   return (
-    <div className={`rounded-xl border border-surface-200 bg-white p-5 shadow-sm ${className}`}>
+    <div
+      className={`rounded-lg border border-surface-200 bg-white shadow-xs ${padded ? "p-5" : ""} ${className}`}
+    >
       {children}
     </div>
   );
 }
 
-export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
+export function PageHeader({
+  title,
+  subtitle,
+  action,
+}: {
+  title: string;
+  subtitle?: string;
+  action?: ReactNode;
+}) {
   return (
-    <div className="mb-6 flex items-end justify-between">
+    <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-bold text-ink-900">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-ink-400">{subtitle}</p>}
+        <h1 className="text-2xl font-bold tracking-tight text-ink-900">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-ink-500">{subtitle}</p>}
       </div>
       {action}
     </div>
   );
 }
 
+/* ── Button ──────────────────────────────────────────────────────────────── */
+
 type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Size = "sm" | "md";
+
+const VARIANT: Record<Variant, string> = {
+  primary: "bg-brand-700 text-white hover:bg-brand-800 active:bg-brand-900 shadow-xs",
+  secondary: "bg-surface-100 text-ink-800 hover:bg-surface-200 active:bg-surface-300",
+  ghost: "border border-surface-200 text-ink-700 hover:bg-surface-50 active:bg-surface-100",
+  danger: "bg-danger-600 text-white hover:bg-danger-700 active:bg-danger-700 shadow-xs",
+};
+const SIZE: Record<Size, string> = {
+  sm: "h-9 px-3 text-xs gap-1.5",
+  md: "h-11 px-4 text-sm gap-2",
+};
 
 export function Button({
   variant = "primary",
+  size = "md",
   loading,
+  icon: Icon,
   children,
   className = "",
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; loading?: boolean }) {
-  const v: Record<Variant, string> = {
-    primary: "bg-brand-600 text-white hover:bg-brand-700",
-    secondary: "bg-surface-100 text-ink-800 hover:bg-surface-200",
-    ghost: "border border-surface-200 text-ink-700 hover:bg-surface-50",
-    danger: "bg-danger text-white hover:opacity-90",
-  };
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: Variant;
+  size?: Size;
+  loading?: boolean;
+  icon?: LucideIcon;
+}) {
+  const disabled = rest.disabled || loading;
   return (
     <button
+      type="button"
       {...rest}
-      disabled={rest.disabled || loading}
-      className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:opacity-50 ${v[variant]} ${className}`}
+      disabled={disabled}
+      aria-busy={loading || undefined}
+      className={`inline-flex cursor-pointer items-center justify-center rounded-sm font-semibold transition-colors duration-150 ease-standard disabled:pointer-events-none disabled:opacity-50 ${VARIANT[variant]} ${SIZE[size]} ${className}`}
     >
-      {loading ? "…" : children}
+      {loading ? (
+        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+      ) : (
+        Icon && <Icon className={size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4"} aria-hidden />
+      )}
+      {children}
     </button>
   );
 }
 
+/* ── Form controls ───────────────────────────────────────────────────────── */
+
+const FIELD =
+  "w-full rounded-sm border bg-surface-50 px-3 py-2.5 text-sm text-ink-800 outline-none transition-colors duration-150 placeholder:text-ink-400 focus:border-brand-600 focus:bg-white disabled:opacity-60";
+
 export function Input({
   label,
   error,
+  hint,
   className = "",
   ...rest
-}: React.InputHTMLAttributes<HTMLInputElement> & { label?: string; error?: string }) {
+}: React.InputHTMLAttributes<HTMLInputElement> & {
+  label?: string;
+  error?: string;
+  hint?: string;
+}) {
   return (
     <label className="block">
-      {label && <span className="mb-1 block text-xs font-semibold uppercase text-ink-400">{label}</span>}
+      {label && (
+        <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink-500">
+          {label}
+        </span>
+      )}
       <input
         {...rest}
-        className={`w-full rounded-lg border border-surface-200 bg-surface-50 px-3 py-2 text-sm text-ink-800 outline-none focus:border-brand-500 ${className}`}
+        aria-invalid={error ? true : undefined}
+        className={`${FIELD} ${error ? "border-danger-500" : "border-surface-200"} ${className}`}
       />
-      {error && <span className="mt-1 block text-xs text-danger">{error}</span>}
+      {/* Helper text sits with the field, never only at the top of the form. */}
+      {error ? (
+        <span className="mt-1 block text-xs text-danger-600">{error}</span>
+      ) : hint ? (
+        <span className="mt-1 block text-xs text-ink-400">{hint}</span>
+      ) : null}
     </label>
   );
 }
@@ -72,14 +136,24 @@ export function Input({
 export function Select({
   label,
   options,
+  hint,
+  className = "",
   ...rest
-}: React.SelectHTMLAttributes<HTMLSelectElement> & { label?: string; options: { value: string; label: string }[] }) {
+}: React.SelectHTMLAttributes<HTMLSelectElement> & {
+  label?: string;
+  hint?: string;
+  options: { value: string; label: string }[];
+}) {
   return (
     <label className="block">
-      {label && <span className="mb-1 block text-xs font-semibold uppercase text-ink-400">{label}</span>}
+      {label && (
+        <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink-500">
+          {label}
+        </span>
+      )}
       <select
         {...rest}
-        className="w-full rounded-lg border border-surface-200 bg-surface-50 px-3 py-2 text-sm text-ink-800 outline-none focus:border-brand-500"
+        className={`${FIELD} cursor-pointer border-surface-200 ${className}`}
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -87,56 +161,131 @@ export function Select({
           </option>
         ))}
       </select>
+      {hint && <span className="mt-1 block text-xs text-ink-400">{hint}</span>}
     </label>
   );
 }
 
-export function Badge({ tone = "neutral", children }: { tone?: "neutral" | "green" | "amber" | "red"; children: ReactNode }) {
-  const t = {
-    neutral: "bg-surface-100 text-ink-500",
-    green: "bg-brand-50 text-brand-700",
-    amber: "bg-amber-50 text-amber-700",
-    red: "bg-red-50 text-danger",
-  }[tone];
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${t}`}>{children}</span>;
-}
+/* ── Badge ───────────────────────────────────────────────────────────────── */
 
-export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+type Tone = "neutral" | "green" | "amber" | "red" | "brand" | "ai" | "blue";
+
+const TONE: Record<Tone, string> = {
+  neutral: "bg-surface-100 text-ink-600 ring-surface-200",
+  green: "bg-success-50 text-success-700 ring-success-500/20",
+  amber: "bg-warning-50 text-warning-700 ring-warning-500/20",
+  red: "bg-danger-50 text-danger-700 ring-danger-500/20",
+  brand: "bg-brand-50 text-brand-700 ring-brand-500/20",
+  ai: "bg-ai-50 text-ai-700 ring-ai-500/20",
+  blue: "bg-accent-50 text-accent-700 ring-accent-500/20",
+};
+
+export function Badge({
+  tone = "neutral",
+  children,
+  icon: Icon,
+}: {
+  tone?: Tone;
+  children: ReactNode;
+  icon?: LucideIcon;
+}) {
   return (
-    <Card className="border-red-200 bg-red-50">
-      <p className="text-sm text-danger">{normalizeError(error).message}</p>
-      {onRetry && (
-        <Button variant="ghost" className="mt-3" onClick={onRetry}>
-          Try again
-        </Button>
-      )}
-    </Card>
+    <span
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-xs px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${TONE[tone]}`}
+    >
+      {Icon && <Icon className="h-3 w-3" aria-hidden />}
+      {children}
+    </span>
   );
 }
 
-export function Empty({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
+/* ── Feedback ────────────────────────────────────────────────────────────── */
+
+export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   return (
-    <Card className="text-center">
+    <div className="rounded-lg border border-danger-500/25 bg-danger-50 p-5">
+      <div className="flex items-start gap-3">
+        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger-600" aria-hidden />
+        <div>
+          <p className="text-sm font-medium text-danger-700">{normalizeError(error).message}</p>
+          {onRetry && (
+            <Button variant="ghost" size="sm" className="mt-3" onClick={onRetry}>
+              Try again
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function Empty({
+  title,
+  subtitle,
+  action,
+  icon: Icon = Inbox,
+}: {
+  title: string;
+  subtitle?: string;
+  action?: ReactNode;
+  icon?: LucideIcon;
+}) {
+  return (
+    <Card className="py-12 text-center">
+      <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-surface-100">
+        <Icon className="h-6 w-6 text-ink-300" strokeWidth={1.75} aria-hidden />
+      </div>
       <p className="font-semibold text-ink-800">{title}</p>
-      {subtitle && <p className="mt-1 text-sm text-ink-400">{subtitle}</p>}
-      {action && <div className="mt-3">{action}</div>}
+      {subtitle && <p className="mx-auto mt-1 max-w-sm text-sm text-ink-500">{subtitle}</p>}
+      {action && <div className="mt-4 flex justify-center">{action}</div>}
     </Card>
   );
 }
 
 export function Skeleton({ className = "" }: { className?: string }) {
-  return <div className={`animate-pulse rounded bg-surface-200 ${className}`} />;
+  return <div className={`animate-pulse rounded-sm bg-surface-200 ${className}`} />;
 }
 
-export function StatCard({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
+/* ── Stats ───────────────────────────────────────────────────────────────── */
+
+export function StatCard({
+  label,
+  value,
+  hint,
+  icon: Icon,
+  tone = "brand",
+}: {
+  label: string;
+  value: string | number;
+  hint?: string;
+  icon?: LucideIcon;
+  tone?: "brand" | "ai" | "blue" | "amber";
+}) {
+  const ring = {
+    brand: "bg-brand-50 text-brand-700",
+    ai: "bg-ai-50 text-ai-700",
+    blue: "bg-accent-50 text-accent-700",
+    amber: "bg-warning-50 text-warning-700",
+  }[tone];
   return (
     <Card>
-      <p className="text-xs font-semibold uppercase text-ink-400">{label}</p>
-      <p className="mt-1 text-3xl font-bold text-ink-900">{value}</p>
-      {hint && <p className="mt-1 text-xs text-ink-400">{hint}</p>}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">{label}</p>
+          <p className="tabular mt-2 text-3xl font-bold leading-none text-ink-900">{value}</p>
+          {hint && <p className="mt-2 text-xs text-ink-400">{hint}</p>}
+        </div>
+        {Icon && (
+          <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-sm ${ring}`}>
+            <Icon className="h-5 w-5" strokeWidth={2} aria-hidden />
+          </span>
+        )}
+      </div>
     </Card>
   );
 }
+
+/* ── Data table ──────────────────────────────────────────────────────────── */
 
 export function DataTable<T>({
   rows,
@@ -150,12 +299,17 @@ export function DataTable<T>({
   onRowClick?: (row: T) => void;
 }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-surface-200 bg-white">
-      <table className="w-full text-sm">
-        <thead className="bg-surface-50 text-left text-xs font-semibold uppercase text-ink-400">
-          <tr>
+    // Wide tables scroll inside their own container — the page never does.
+    <div className="overflow-x-auto rounded-lg border border-surface-200 bg-white shadow-xs">
+      <table className="w-full min-w-[640px] text-sm">
+        <thead>
+          <tr className="border-b border-surface-200 bg-surface-50">
             {columns.map((c) => (
-              <th key={c.header} className={`px-4 py-3 ${c.className ?? ""}`}>
+              <th
+                key={c.header}
+                scope="col"
+                className={`px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-ink-500 ${c.className ?? ""}`}
+              >
                 {c.header}
               </th>
             ))}
@@ -166,10 +320,20 @@ export function DataTable<T>({
             <tr
               key={rowKey(row)}
               onClick={() => onRowClick?.(row)}
-              className={`border-t border-surface-100 ${onRowClick ? "cursor-pointer hover:bg-surface-50" : ""}`}
+              tabIndex={onRowClick ? 0 : undefined}
+              role={onRowClick ? "button" : undefined}
+              onKeyDown={(e) => {
+                if (onRowClick && (e.key === "Enter" || e.key === " ")) {
+                  e.preventDefault();
+                  onRowClick(row);
+                }
+              }}
+              className={`border-b border-surface-100 text-ink-700 last:border-0 ${
+                onRowClick ? "cursor-pointer transition-colors hover:bg-brand-50/60" : ""
+              }`}
             >
               {columns.map((c) => (
-                <td key={c.header} className={`px-4 py-3 ${c.className ?? ""}`}>
+                <td key={c.header} className={`px-4 py-3.5 ${c.className ?? ""}`}>
                   {c.cell(row)}
                 </td>
               ))}

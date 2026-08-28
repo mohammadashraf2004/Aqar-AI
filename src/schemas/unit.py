@@ -21,10 +21,19 @@ from schemas.payment_plan import PaymentPlanOut
 class UnitVisualizationOut(ORMModel):
     has_3d: bool
     model_format: ModelFormat | None
+    # storage key of the 3D model file; not serialized — exposed via `model_url`
+    object_key: str | None = Field(default=None, exclude=True)
     thumbnail_url: str | None
     floor_plan_url: str | None
     virtual_tour_url: str | None
     visualization_status: VisualizationStatus
+
+    @computed_field
+    @property
+    def model_url(self) -> str | None:
+        from storage.service import get_storage
+
+        return get_storage().public_url(self.object_key) if self.object_key else None
 
 
 class UnitBase(BaseModel):

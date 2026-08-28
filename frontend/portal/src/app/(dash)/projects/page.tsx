@@ -1,11 +1,19 @@
 "use client";
 
+import { Building2, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { EGYPT_LOCATIONS, PROPERTY_TYPES, labelize, normalizeError, type ProjectCreate } from "@re/shared";
+import {
+  EGYPT_LOCATIONS,
+  PROPERTY_TYPES,
+  formatEgp,
+  labelize,
+  normalizeError,
+  type ProjectCreate,
+} from "@re/shared";
 
-import { Button, Card, DataTable, Empty, ErrorBox, Input, PageHeader, Select, Skeleton } from "@/components/ui";
+import { Badge, Button, Card, DataTable, Empty, ErrorBox, Input, PageHeader, Select, Skeleton } from "@/components/ui";
 import { useCreateProject, useProjects } from "@/lib/queries";
 import { useSession } from "@/lib/session";
 
@@ -39,12 +47,23 @@ export default function ProjectsPage() {
     <div>
       <PageHeader
         title="Projects"
-        action={<Button onClick={() => setOpen((v) => !v)}>{open ? "Close" : "New project"}</Button>}
+        subtitle="Every unit, document and 3D model lives inside a project."
+        action={
+          <Button icon={open ? X : Plus} onClick={() => setOpen((v) => !v)}>
+            {open ? "Cancel" : "New project"}
+          </Button>
+        }
       />
 
       {open && (
-        <Card className="mb-6 space-y-3">
-          <Input label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <Card className="mb-6 space-y-4">
+          <p className="text-sm font-semibold text-ink-900">New project</p>
+          <Input
+            label="Name"
+            placeholder="e.g. Taj City"
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+          />
           <div className="grid grid-cols-2 gap-3">
             <Select
               label="City"
@@ -68,7 +87,7 @@ export default function ProjectsPage() {
               onChange={(e) => setForm({ ...form, delivery_date: e.target.value || null })}
             />
           </div>
-          {err && <p className="text-xs text-danger">{err}</p>}
+          {err && <p className="text-xs text-danger-600">{err}</p>}
           <Button loading={create.isPending} onClick={submit}>
             Create
           </Button>
@@ -80,20 +99,48 @@ export default function ProjectsPage() {
       ) : q.isError ? (
         <ErrorBox error={q.error} onRetry={() => q.refetch()} />
       ) : (q.data ?? []).length === 0 ? (
-        <Empty title="No projects yet." subtitle="Create your first project to add units." />
+        <Empty
+          icon={Building2}
+          title="No projects yet"
+          subtitle="Create your first project, then add units, documents and 3D models to it."
+          action={
+            <Button icon={Plus} onClick={() => setOpen(true)}>
+              New project
+            </Button>
+          }
+        />
       ) : (
         <DataTable
           rows={q.data}
           rowKey={(p) => p.id}
           onRowClick={(p) => router.push(`/projects/${p.id}`)}
           columns={[
-            { header: "Name", cell: (p) => <span className="font-medium text-ink-900">{p.name}</span> },
+            {
+              header: "Name",
+              cell: (p) => <span className="font-semibold text-ink-900">{p.name}</span>,
+            },
             { header: "City", cell: (p) => p.city ?? "—" },
-            { header: "Status", cell: (p) => <span className="capitalize">{p.status.replace("_", " ")}</span> },
+            {
+              header: "Status",
+              cell: (p) => (
+                <Badge
+                  tone={
+                    p.status === "delivered"
+                      ? "green"
+                      : p.status === "under_construction" || p.status === "partially_delivered"
+                        ? "amber"
+                        : "neutral"
+                  }
+                >
+                  {labelize(p.status)}
+                </Badge>
+              ),
+            },
             {
               header: "Starting price",
-              cell: (p) =>
-                p.starting_price_piastres ? `${(p.starting_price_piastres / 100).toLocaleString()} EGP` : "—",
+              cell: (p) => (
+                <span className="tabular">{formatEgp(p.starting_price_piastres)}</span>
+              ),
             },
           ]}
         />

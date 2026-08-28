@@ -1,19 +1,43 @@
 import "../global.css";
 import "../src/i18n";
 
+import { decode as b64decode, encode as b64encode } from "base-64";
+
+// RN has no atob/btoa; the Gemini Live audio pipeline needs them. No-ops on web.
+if (typeof globalThis.atob === "undefined") globalThis.atob = b64decode;
+if (typeof globalThis.btoa === "undefined") globalThis.btoa = b64encode;
+
+import {
+  Rubik_400Regular,
+  Rubik_500Medium,
+  Rubik_600SemiBold,
+  Rubik_700Bold,
+  useFonts,
+} from "@expo-google-fonts/rubik";
+import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { ActivityIndicator, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { StatusBar } from "expo-status-bar";
+import { colors } from "@re/shared";
 
 import { useAuth } from "../src/lib/auth-store";
+import { isIOS, sheetPresentation, stackAnimation } from "../src/lib/platform";
 import { queryClient } from "../src/lib/query";
 
 export default function RootLayout() {
   const hydrate = useAuth((s) => s.hydrate);
+  // Rubik carries both Latin and Arabic — one voice in either direction.
+  const [fontsLoaded] = useFonts({
+    Rubik_400Regular,
+    Rubik_500Medium,
+    Rubik_600SemiBold,
+    Rubik_700Bold,
+  });
 
   useEffect(() => {
     void hydrate();
@@ -23,14 +47,48 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
-          <StatusBar style="dark" />
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#F7F8FA" } }}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="(auth)" options={{ presentation: "modal" }} />
-            <Stack.Screen name="property/[id]" options={{ headerShown: true, title: "" }} />
-            <Stack.Screen name="voice" options={{ presentation: "fullScreenModal" }} />
-            <Stack.Screen name="onboarding" options={{ presentation: "modal" }} />
-          </Stack>
+          <BottomSheetModalProvider>
+            <StatusBar style="dark" />
+            {fontsLoaded ? (
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors.surface[50] },
+                  animation: stackAnimation,
+                  // iOS edge-swipe back; Android uses the system back gesture.
+                  gestureEnabled: true,
+                  fullScreenGestureEnabled: isIOS,
+                }}
+              >
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen
+                  name="(auth)"
+                  options={{ presentation: sheetPresentation, sheetGrabberVisible: true }}
+                />
+                {/* Detail owns its own collapsing header — no nav bar. */}
+                <Stack.Screen name="property/[id]" options={{ headerShown: false }} />
+                <Stack.Screen
+                  name="voice"
+                  options={{ presentation: "fullScreenModal", animation: "fade" }}
+                />
+                <Stack.Screen
+                  name="onboarding"
+                  options={{ presentation: sheetPresentation, sheetGrabberVisible: true }}
+                />
+              </Stack>
+            ) : (
+              <View
+                style={{
+                  flex: 1,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: colors.surface[50],
+                }}
+              >
+                <ActivityIndicator color={colors.brand[700]} />
+              </View>
+            )}
+          </BottomSheetModalProvider>
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

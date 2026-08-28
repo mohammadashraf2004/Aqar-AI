@@ -1,39 +1,52 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { Image } from "expo-image";
 import { router } from "expo-router";
+import { BedDouble, Box, Check, Heart, MapPin, Ruler, Sparkles } from "lucide-react-native";
 import { type ReactNode } from "react";
-import { Image, Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import {
   type UnitOut,
   type UnitRecommendation,
   type UnitSearchItem,
+  colors,
   formatArea,
   formatEgp,
   matchPercent,
 } from "@re/shared";
 
-import { Card, Muted, Text } from "./ui";
+import { api } from "../lib/api";
+import { qk } from "../hooks/queries";
+import { elevation } from "../lib/platform";
+import { Touchable } from "./native";
+import { Badge, Text } from "./ui";
+
+/** Tiny blurhash-ish placeholder so images fade in instead of popping. */
+const BLUR = "|rF?hV%2WCj[ayj[a|j[az_NaeWBj@ayfRayfQfQfQIU%2";
+
+/* ── Availability ────────────────────────────────────────────────────────── */
+
+const STATUS: Record<
+  string,
+  { text: string; tone: "success" | "warning" | "neutral" | "danger" }
+> = {
+  available: { text: "Available", tone: "success" },
+  reserved: { text: "Reserved", tone: "warning" },
+  sold: { text: "Sold", tone: "neutral" },
+  unavailable: { text: "Unavailable", tone: "danger" },
+  hidden: { text: "Hidden", tone: "neutral" },
+};
 
 export function AvailabilityBadge({ unit }: { unit: { status: string; label?: string } }) {
-  const map: Record<string, { text: string; cls: string }> = {
-    available: { text: "Available", cls: "bg-brand-50 text-brand-700" },
-    reserved: { text: "Reserved", cls: "bg-amber-50 text-amber-700" },
-    sold: { text: "Sold", cls: "bg-surface-100 text-ink-400" },
-    unavailable: { text: "Unavailable", cls: "bg-red-50 text-danger" },
-    hidden: { text: "Hidden", cls: "bg-surface-100 text-ink-400" },
-  };
-  const s = map[unit.status] ?? map.unavailable!;
-  return (
-    <View className={`self-start rounded-full px-2 py-0.5 ${s.cls.split(" ")[0]}`}>
-      <Text className={`text-xs font-semibold ${s.cls.split(" ")[1]}`}>{unit.label ?? s.text}</Text>
-    </View>
-  );
+  const s = STATUS[unit.status] ?? STATUS.unavailable!;
+  return <Badge tone={s.tone}>{unit.label ?? s.text}</Badge>;
 }
 
 export function MatchScore({ score }: { score: number }) {
-  const pct = matchPercent(score);
   return (
-    <View className="self-start rounded-full bg-ai-50 px-2 py-0.5">
-      <Text className="text-xs font-bold text-ai-600">{pct}% Match</Text>
+    <View className="flex-row items-center gap-1 self-start rounded-pill bg-ai-600 px-2.5 py-1">
+      <Sparkles size={11} color="#FFFFFF" strokeWidth={2.5} />
+      <Text className="font-semibold text-xs text-white">{matchPercent(score)}% Match</Text>
     </View>
   );
 }
@@ -47,8 +60,14 @@ export function PriceDisplay({
   locale?: string;
   className?: string;
 }) {
-  return <Text className={`text-lg font-bold text-ink-900 ${className ?? ""}`}>{formatEgp(pricePiastres, { locale })}</Text>;
+  return (
+    <Text className={`font-bold text-lg text-ink-900 ${className ?? ""}`}>
+      {formatEgp(pricePiastres, { locale })}
+    </Text>
+  );
 }
+
+/* ── Card data ───────────────────────────────────────────────────────────── */
 
 export interface CardData {
   unitId: number;
@@ -105,62 +124,203 @@ export function toCardData(item: UnitSearchItem | UnitRecommendation): CardData 
   };
 }
 
+/* ── Shared bits ─────────────────────────────────────────────────────────── */
+
+function Spec({ icon: Icon, children }: { icon: typeof BedDouble; children: ReactNode }) {
+  return (
+    <View className="flex-row items-center gap-1.5">
+      <Icon size={14} color={colors.ink[400]} strokeWidth={2} />
+      <Text className="text-sm text-ink-600">{children}</Text>
+    </View>
+  );
+}
+
+function Media({ data, height }: { data: CardData; height: number }) {
+  return (
+    <View style={{ height }} className="bg-surface-100">
+      {data.imageUrl ? (
+        <Image
+          source={{ uri: data.imageUrl }}
+          style={{ width: "100%", height: "100%" }}
+          contentFit="cover"
+          placeholder={{ blurhash: BLUR }}
+          transition={220}
+          cachePolicy="memory-disk"
+          accessible={false}
+        />
+      ) : (
+        <View className="h-full w-full items-center justify-center">
+          <MapPin size={22} color={colors.ink[300]} strokeWidth={1.75} />
+        </View>
+      )}
+
+      <View className="absolute left-3 top-3 flex-row gap-1.5">
+        {data.score != null && <MatchScore score={data.score} />}
+        {data.has3d && (
+          <View className="flex-row items-center gap-1 self-start rounded-pill bg-ink-900/85 px-2.5 py-1">
+            <Box size={11} color="#FFFFFF" strokeWidth={2.5} />
+            <Text className="font-semibold text-xs text-white">3D</Text>
+          </View>
+        )}
+      </View>
+
+      {/* Price plate reads over any photo without needing a scrim */}
+      <View className="absolute bottom-3 left-3 rounded-md bg-ink-900/85 px-3 py-1.5">
+        <Text className="font-bold text-base text-white">{formatEgp(data.pricePiastres)}</Text>
+      </View>
+    </View>
+  );
+}
+
+function usePrefetchOpen(unitId: number) {
+  const qc = useQueryClient();
+  return () => {
+    // warm the detail query so the next screen paints instantly (spec §76)
+    void qc.prefetchQuery({
+      queryKey: qk.unit(unitId),
+      queryFn: () => api.catalog.unit(unitId),
+    });
+    router.push(`/property/${unitId}`);
+  };
+}
+
+/* ── Full-width card (vertical lists) ────────────────────────────────────── */
+
 export function PropertyCard({
   data,
   footer,
   onPress,
+  onToggleSave,
+  saved = false,
 }: {
   data: CardData;
   footer?: ReactNode;
   onPress?: () => void;
+  onToggleSave?: () => void;
+  saved?: boolean;
 }) {
-  const go = onPress ?? (() => router.push(`/property/${data.unitId}`));
+  const open = usePrefetchOpen(data.unitId);
   return (
-    <Pressable onPress={go} accessibilityRole="button">
-      <Card className="mb-3 overflow-hidden p-0">
-        <View className="h-40 bg-surface-200">
-          {data.imageUrl ? (
-            <Image source={{ uri: data.imageUrl }} className="h-full w-full" resizeMode="cover" />
-          ) : (
-            <View className="h-full w-full items-center justify-center">
-              <Muted>No image</Muted>
+    <Touchable
+      onPress={onPress ?? open}
+      feedback="tap"
+      accessibilityLabel={`${data.unitNumber}, ${data.projectName ?? "project"}, ${formatEgp(data.pricePiastres)}`}
+      style={{
+        borderRadius: 18,
+        backgroundColor: colors.surface[0],
+        overflow: "hidden",
+        borderWidth: 1,
+        borderColor: colors.surface[200],
+        ...elevation(1),
+      }}
+    >
+      <View>
+        <Media data={data} height={176} />
+
+        {/* Save is a first-class tap target on the card, not buried in detail */}
+        {onToggleSave && (
+          <Touchable
+            onPress={onToggleSave}
+            feedback="tap"
+            borderless
+            hitSlopFrom={36}
+            accessibilityLabel={saved ? "Remove from saved" : "Save property"}
+            accessibilityState={{ selected: saved }}
+            style={{
+              position: "absolute",
+              right: 12,
+              top: 12,
+              height: 36,
+              width: 36,
+              borderRadius: 999,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: "rgba(11,18,32,0.55)",
+            }}
+          >
+            <Heart
+              size={18}
+              color="#FFFFFF"
+              strokeWidth={2}
+              fill={saved ? "#FFFFFF" : "transparent"}
+            />
+          </Touchable>
+        )}
+
+        <View className="gap-2.5 p-4">
+          <View>
+            <Text className="font-semibold text-base text-ink-900">{data.unitNumber}</Text>
+            <View className="mt-0.5 flex-row items-center gap-1">
+              <Text className="text-sm text-ink-500">{data.projectName ?? "Project"}</Text>
+              {data.city && <Text className="text-sm text-ink-400">· {data.city}</Text>}
             </View>
-          )}
-          <View className="absolute left-2 top-2 flex-row gap-1">
-            {data.score != null && <MatchScore score={data.score} />}
-            {data.has3d && (
-              <View className="self-start rounded-full bg-ink-900/80 px-2 py-0.5">
-                <Text className="text-xs font-semibold text-white">3D</Text>
-              </View>
-            )}
           </View>
-        </View>
-        <View className="p-4">
-          <Text className="text-xs text-ink-400">{data.projectName ?? "Project"}</Text>
-          <View className="mt-0.5 flex-row items-center justify-between">
-            <Text className="text-base font-semibold text-ink-900">{data.unitNumber}</Text>
-            <PriceDisplay pricePiastres={data.pricePiastres} />
+
+          <View className="flex-row items-center gap-4">
+            {data.bedrooms != null && <Spec icon={BedDouble}>{data.bedrooms} BR</Spec>}
+            <Spec icon={Ruler}>{formatArea(data.areaM2)}</Spec>
           </View>
-          <Text className="mt-1 text-sm text-ink-500">
-            {data.bedrooms != null ? `${data.bedrooms} BR · ` : ""}
-            {formatArea(data.areaM2)}
-            {data.city ? ` · ${data.city}` : ""}
-          </Text>
-          <View className="mt-2">
-            <AvailabilityBadge unit={{ status: data.status, label: data.availabilityLabel }} />
-          </View>
+
+          <AvailabilityBadge unit={{ status: data.status, label: data.availabilityLabel }} />
+
           {data.reasons && data.reasons.length > 0 && (
-            <View className="mt-2 gap-0.5">
+            <View className="gap-1 rounded-sm bg-ai-50 p-2.5">
               {data.reasons.slice(0, 3).map((r) => (
-                <Text key={r} className="text-xs text-ink-500">
-                  ✓ {r}
-                </Text>
+                <View key={r} className="flex-row items-center gap-1.5">
+                  <Check size={12} color={colors.ai[600]} strokeWidth={2.5} />
+                  <Text className="flex-1 text-xs text-ai-700">{r}</Text>
+                </View>
               ))}
             </View>
           )}
+
           {footer}
         </View>
-      </Card>
-    </Pressable>
+      </View>
+    </Touchable>
+  );
+}
+
+/* ── Compact card (horizontal carousels) ─────────────────────────────────────
+ * Home uses horizontal rails rather than one long vertical list — it surfaces
+ * more categories per screen of thumb travel, which is the mobile trade-off.
+ */
+
+export const RAIL_CARD_WIDTH = 260;
+
+export function PropertyCardCompact({ data }: { data: CardData }) {
+  const open = usePrefetchOpen(data.unitId);
+  return (
+    <Touchable
+      onPress={open}
+      feedback="tap"
+      accessibilityLabel={`${data.unitNumber}, ${formatEgp(data.pricePiastres)}`}
+      style={{
+        width: RAIL_CARD_WIDTH,
+        borderRadius: 18,
+        backgroundColor: colors.surface[0],
+        overflow: "hidden",
+        borderWidth: 1,
+        borderColor: colors.surface[200],
+        ...elevation(1),
+      }}
+    >
+      <View>
+        <Media data={data} height={140} />
+        <View className="gap-1.5 p-3.5">
+          <Text className="font-semibold text-sm text-ink-900" numberOfLines={1}>
+            {data.unitNumber}
+          </Text>
+          <Text className="text-xs text-ink-500" numberOfLines={1}>
+            {data.projectName ?? "Project"}
+            {data.city ? ` · ${data.city}` : ""}
+          </Text>
+          <View className="flex-row items-center gap-3">
+            {data.bedrooms != null && <Spec icon={BedDouble}>{data.bedrooms}</Spec>}
+            <Spec icon={Ruler}>{formatArea(data.areaM2)}</Spec>
+          </View>
+        </View>
+      </View>
+    </Touchable>
   );
 }

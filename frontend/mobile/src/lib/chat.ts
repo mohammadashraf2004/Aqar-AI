@@ -47,7 +47,33 @@ export function chatRecommendations(res: ChatResponse): CardData[] {
   const prop = asRecord(res.property_result);
   const rec = asRecord(prop.recommendation);
   const list = Array.isArray(rec.recommendations) ? (rec.recommendations as ChatRecommendation[]) : [];
-  return list.map((r) => ({
+  return list.map(recommendationToCard);
+}
+
+export function chatSearchUnits(res: ChatResponse): CardData[] {
+  const prop = asRecord(res.property_result);
+  const search = asRecord(prop.search);
+  const list = Array.isArray(search.units) ? (search.units as ChatSearchUnit[]) : [];
+  return list.map(searchUnitToCard);
+}
+
+function searchUnitToCard(u: ChatSearchUnit): CardData {
+  return {
+    unitId: u.unit_id,
+    unitNumber: u.unit_number,
+    projectName: u.project_name ?? undefined,
+    city: u.city ?? undefined,
+    pricePiastres: toPiastres(u),
+    bedrooms: u.bedrooms ?? undefined,
+    areaM2: u.size_m2 ?? 0,
+    status: u.status ?? "available",
+    has3d: Boolean(u.has_3d),
+    availabilityLabel: u.availability ?? undefined,
+  };
+}
+
+function recommendationToCard(r: ChatRecommendation): CardData {
+  return {
     unitId: r.unit_id,
     unitNumber: r.unit_number,
     projectName: r.project_name ?? undefined,
@@ -59,23 +85,20 @@ export function chatRecommendations(res: ChatResponse): CardData[] {
     availabilityLabel: r.availability ?? undefined,
     score: typeof r.score === "number" ? r.score : undefined,
     reasons: r.reasons ?? undefined,
-  }));
+  };
 }
 
-export function chatSearchUnits(res: ChatResponse): CardData[] {
-  const prop = asRecord(res.property_result);
-  const search = asRecord(prop.search);
-  const list = Array.isArray(search.units) ? (search.units as ChatSearchUnit[]) : [];
-  return list.map((u) => ({
-    unitId: u.unit_id,
-    unitNumber: u.unit_number,
-    projectName: u.project_name ?? undefined,
-    city: u.city ?? undefined,
-    pricePiastres: toPiastres(u),
-    bedrooms: u.bedrooms ?? undefined,
-    areaM2: u.size_m2 ?? 0,
-    status: u.status ?? "available",
-    has3d: Boolean(u.has_3d),
-    availabilityLabel: u.availability ?? undefined,
-  }));
+/**
+ * Cards from a `/voice/tool-call` result — `search_units`/`get_available_units`
+ * return `{ units: [...] }`, `recommend_units` returns `{ recommendations: [...] }`.
+ * Same flat shapes the `/chat` parsers handle.
+ */
+export function voiceToolCards(name: string, result: unknown): CardData[] {
+  const r = asRecord(result);
+  if (Array.isArray(r.units)) return (r.units as ChatSearchUnit[]).map(searchUnitToCard);
+  if (Array.isArray(r.recommendations)) {
+    return (r.recommendations as ChatRecommendation[]).map(recommendationToCard);
+  }
+  void name;
+  return [];
 }

@@ -1,7 +1,8 @@
-import * as SecureStore from "expo-secure-store";
 import { create } from "zustand";
 
 import type { TokenPair, UserOut } from "@re/shared";
+
+import { secureStorage } from "./secure-storage";
 
 const ACCESS = "re.access";
 const REFRESH = "re.refresh";
@@ -24,21 +25,25 @@ export const useAuth = create<AuthState>((set) => ({
   user: null,
 
   hydrate: async () => {
-    const [access, refresh] = await Promise.all([
-      SecureStore.getItemAsync(ACCESS),
-      SecureStore.getItemAsync(REFRESH),
-    ]);
-    set({
-      accessToken: access,
-      refreshToken: refresh,
-      status: access ? "authed" : "anon",
-    });
+    try {
+      const [access, refresh] = await Promise.all([
+        secureStorage.getItem(ACCESS),
+        secureStorage.getItem(REFRESH),
+      ]);
+      set({
+        accessToken: access,
+        refreshToken: refresh,
+        status: access ? "authed" : "anon",
+      });
+    } catch {
+      set({ status: "anon" });
+    }
   },
 
   setSession: async (tokens) => {
     await Promise.all([
-      SecureStore.setItemAsync(ACCESS, tokens.access_token),
-      SecureStore.setItemAsync(REFRESH, tokens.refresh_token),
+      secureStorage.setItem(ACCESS, tokens.access_token),
+      secureStorage.setItem(REFRESH, tokens.refresh_token),
     ]);
     set({
       accessToken: tokens.access_token,
@@ -50,7 +55,7 @@ export const useAuth = create<AuthState>((set) => ({
   setUser: (user) => set({ user }),
 
   signOut: async () => {
-    await Promise.all([SecureStore.deleteItemAsync(ACCESS), SecureStore.deleteItemAsync(REFRESH)]);
+    await Promise.all([secureStorage.removeItem(ACCESS), secureStorage.removeItem(REFRESH)]);
     set({ accessToken: null, refreshToken: null, user: null, status: "anon" });
   },
 }));

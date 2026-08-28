@@ -71,7 +71,7 @@ export default function InventoryImportPage() {
           </p>
         </div>
 
-        {err && <p className="text-xs text-danger">{err}</p>}
+        {err && <p className="text-xs text-danger-600">{err}</p>}
 
         <div className="flex gap-2">
           <Button variant="secondary" loading={busy} disabled={!file || !projectId} onClick={() => run(true)}>
@@ -121,7 +121,7 @@ export default function InventoryImportPage() {
                       <span
                         className={
                           r.action === "invalid" || r.action === "duplicated"
-                            ? "text-danger"
+                            ? "text-danger-600"
                             : r.action === "updated"
                               ? "text-amber-700"
                               : "text-brand-700"

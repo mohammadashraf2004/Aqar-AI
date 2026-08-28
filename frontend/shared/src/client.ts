@@ -44,6 +44,12 @@ export interface ApiClient {
   del<T>(path: string, opts?: RequestOptions): Promise<T>;
   /** multipart/form-data upload; `fields` values are strings or Blob/File. */
   upload<T>(path: string, form: FormData, opts?: RequestOptions): Promise<T>;
+  /** Like `upload`, but reports byte progress via `opts.onProgress` (XHR-based). */
+  uploadProgress<T>(
+    path: string,
+    form: FormData,
+    opts?: RequestOptions & { onProgress?: (pct: number) => void },
+  ): Promise<T>;
   raw(path: string, init: RequestInit, opts?: RequestOptions): Promise<Response>;
 }
 
@@ -95,6 +101,36 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     return data as T;
   }
 
+  async function uploadProgress<T>(
+    path: string,
+    form: FormData,
+    opts: RequestOptions & { onProgress?: (pct: number) => void } = {},
+  ): Promise<T> {
+    const url = `${base}${path.startsWith("/") ? path : `/${path}`}${buildQuery(opts.query)}`;
+    const token = opts.anonymous ? null : await options.getAccessToken();
+    return new Promise<T>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", url);
+      if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && opts.onProgress) {
+          opts.onProgress(Math.round((e.loaded / e.total) * 100));
+        }
+      };
+      xhr.onload = () => {
+        const data = xhr.responseText ? (JSON.parse(xhr.responseText) as unknown) : null;
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve((xhr.status === 204 ? undefined : data) as T);
+        } else {
+          const { message, fieldErrors } = parseFastApiDetail(data);
+          reject(new ApiError(xhr.status, message, fieldErrors, data));
+        }
+      };
+      xhr.onerror = () => reject(new ApiError(0, "Network error"));
+      xhr.send(form);
+    });
+  }
+
   return {
     get: <T>(p: string, o?: RequestOptions) =>
       request("GET", p, undefined, o).then((r) => parse<T>(r)),
@@ -108,6 +144,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       request("DELETE", p, undefined, o).then((r) => parse<T>(r)),
     upload: <T>(p: string, form: FormData, o?: RequestOptions) =>
       request("POST", p, form, o, true).then((r) => parse<T>(r)),
+    uploadProgress,
     raw: (p: string, init: RequestInit, o?: RequestOptions) =>
       request(init.method ?? "GET", p, init.body, o, init.body instanceof FormData),
   };

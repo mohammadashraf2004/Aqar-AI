@@ -12,12 +12,15 @@ Phases map to `../docs/FRONTEND_ARCHITECTURE.md` §5 / the mobile+portal spec §
 | 6 | Portal: inventory import wizard (upload → preview → confirm) | ✅ |
 | 7 | Mobile: AI text chat (structured cards, follow-ups, AR detection) | ✅ |
 | 8 | Mobile: recommendation reasons, save, viewing form, lead flow | ✅ (in chat + details) |
-| 9 | `Unit3DViewer` (GLB/GLTF), floor-plan / virtual-tour viewers | 🟡 buttons + `has_3d` gating wired; three.js viewer component pending |
-| 10 | Portal: 3D + image + document upload with status/progress | 🟡 endpoints in `@re/shared`; upload UI pending |
-| 11 | Mobile: voice screen (states, transcript, interruption, resume) | 🟡 state machine + ephemeral-token flow scaffolded; Gemini Live audio pipeline pending |
+| 9 | `Unit3DViewer` (GLB/GLTF), floor-plan / virtual-tour viewers | ✅ `expo-gl`+`three` renderer, modal, `WebBrowser` links; portal `Model3DPreview` (`@react-three/fiber`) |
+| 10 | Portal: 3D + image + document upload with status/progress | ✅ `FileUpload` (XHR progress + MIME/size guard), `DocumentsPanel` (status polling), `MediaPanel`; project tabs |
+| 11 | Mobile: voice screen (states, transcript, interruption, resume) | ✅ `voice-session.ts` (Gemini Live via `@google/genai`), `audio.ts` (Web Audio PCM), `live-config.ts`; transcript + live cards |
 | 12 | Portal leads inbox + detail + status; mobile viewings history; analytics | ✅ |
-| 13 | Tests (RTL / Vitest / Playwright) | ⬜ |
-| 14 | Performance + security polish | ⬜ |
+| 13 | Tests (RTL / Vitest / Playwright) | ✅ shared 27 (Vitest), portal 6 (Vitest) + Playwright smoke, mobile 13 (jest-expo + RNTL) |
+| 14 | Performance + security polish | ✅ 3D lazy/modal-only, `Model3DPreview` dynamic import, card prefetch; secret sweep clean, upload guards, audit reviewed |
+
+Backend: `UnitVisualizationOut` gained a computed `model_url` (mirrors `image_urls`) so
+buyers get the GLB URL; `openapi.json` + `api-types.ts` regenerated; 158 backend tests pass.
 
 ## Verification per commit
 
@@ -53,9 +56,16 @@ per-row actions → confirm), Leads (filterable inbox), Lead detail (requirement
 
 ## Remaining
 
-- `Unit3DViewer` (expo-gl/three for mobile, @react-three/fiber for portal preview).
-- Portal upload UIs for 3D models / images / documents (endpoints ready).
-- Gemini Live audio pipeline in `mobile/app/voice.tsx` (`startSession()` hook point;
-  see `../docs/VOICE.md`).
-- Test suites; perf/security pass.
-- Demo fixtures under `*/fixtures/` labelled `DEMO`.
+- **Runtime verification** — not possible in the dev container (no simulator/browser).
+  Run `npx expo start --web` (voice needs a real `GEMINI_API_KEY` in `src/.env`) and
+  `npm -w portal run dev` + backend, then walk the §70 / §71 journeys.
+- **Native voice** — `audio.ts` is Web Audio; native needs `react-native-audio-api`
+  + a custom dev client (`expo prebuild` / EAS). Web works today.
+- **Playwright** — `npx playwright install chromium` + a seeded dev login
+  (`E2E_EMAIL` / `E2E_PASS`), then `npm -w portal run test:e2e`.
+- **`npm audit`** — 27 high / 2 critical, all in the Expo/Metro/Next **build**
+  toolchain (not shipped to clients). `npm audit fix --force` would bump Expo 52→57;
+  deferred. Revisit on the next Expo SDK upgrade.
+- Demo fixtures under `*/fixtures/` labelled `DEMO` (optional).
+
+Build/paste reference kept at **`../docs/FRONTEND_REMAINING.md`**.

@@ -137,26 +137,45 @@ export function endpoints(api: ApiClient) {
         ),
       documents: (pid: number) =>
         api.get<DocumentOut[]>(`${P}/developer/${devId}/projects/${pid}/documents`),
-      uploadDocument: (pid: number, form: FormData) =>
-        api.upload<DocumentOut>(`${P}/developer/${devId}/projects/${pid}/documents`, form),
+      uploadDocument: (pid: number, form: FormData, onProgress?: (p: number) => void) =>
+        api.uploadProgress<DocumentOut>(
+          `${P}/developer/${devId}/projects/${pid}/documents`,
+          form,
+          { onProgress },
+        ),
       deleteDocument: (pid: number, did: number) =>
         api.del<void>(`${P}/developer/${devId}/projects/${pid}/documents/${did}`),
-      uploadUnitModel: (pid: number, uid: number, form: FormData) =>
-        api.upload<VisualizationOut>(
+      uploadUnitModel: (pid: number, uid: number, form: FormData, onProgress?: (p: number) => void) =>
+        api.uploadProgress<VisualizationOut>(
           `${P}/developer/${devId}/projects/${pid}/units/${uid}/visualization/model`,
           form,
+          { onProgress },
         ),
       setVisualizationLinks: (pid: number, uid: number, body: VisualizationLinks) =>
         api.patch<VisualizationOut>(
           `${P}/developer/${devId}/projects/${pid}/units/${uid}/visualization`,
           body,
         ),
-      addProjectImage: (pid: number, form: FormData) =>
-        api.upload<string[]>(`${P}/developer/${devId}/projects/${pid}/images`, form),
-      addUnitImage: (pid: number, uid: number, form: FormData) =>
-        api.upload<string[]>(
+      deleteVisualization: (pid: number, uid: number) =>
+        api.del<void>(`${P}/developer/${devId}/projects/${pid}/units/${uid}/visualization`),
+      addProjectImage: (pid: number, form: FormData, onProgress?: (p: number) => void) =>
+        api.uploadProgress<string[]>(
+          `${P}/developer/${devId}/projects/${pid}/images`,
+          form,
+          { onProgress },
+        ),
+      removeProjectImage: (pid: number, key: string) =>
+        api.del<string[]>(`${P}/developer/${devId}/projects/${pid}/images`, { query: { key } }),
+      addUnitImage: (pid: number, uid: number, form: FormData, onProgress?: (p: number) => void) =>
+        api.uploadProgress<string[]>(
           `${P}/developer/${devId}/projects/${pid}/units/${uid}/images`,
           form,
+          { onProgress },
+        ),
+      removeUnitImage: (pid: number, uid: number, key: string) =>
+        api.del<string[]>(
+          `${P}/developer/${devId}/projects/${pid}/units/${uid}/images`,
+          { query: { key } },
         ),
       leads: (status?: string) =>
         api.get<LeadOut[]>(`${P}/developer/${devId}/leads`, { query: { status } }),

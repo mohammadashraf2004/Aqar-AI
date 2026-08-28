@@ -2186,6 +2186,8 @@ export interface components {
             /** Virtual Tour Url */
             virtual_tour_url: string | null;
             visualization_status: components["schemas"]["VisualizationStatus"];
+            /** Model Url */
+            readonly model_url: string | null;
         };
         /** UserOut */
         UserOut: {

@@ -1,5 +1,6 @@
 "use client";
 
+import { Building2 } from "lucide-react";
 import { useState } from "react";
 
 import { normalizeError } from "@re/shared";
@@ -27,33 +28,88 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
-      <Card className="w-full max-w-sm">
-        <h1 className="text-xl font-bold text-ink-900">Developer Portal</h1>
-        <p className="mt-1 text-sm text-ink-400">Sign in to manage your inventory and leads.</p>
-        <form onSubmit={submit} className="mt-6 space-y-4">
-          <Input
-            label="Email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-          <Input
-            label="Password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-          {error && <p className="text-xs text-danger">{error}</p>}
-          <Button type="submit" loading={busy} className="w-full justify-center">
-            Sign in
-          </Button>
-        </form>
-      </Card>
+    <div className="grid min-h-screen lg:grid-cols-2">
+      {/* Brand panel — hidden on small screens where it would just cost height */}
+      <div className="relative hidden overflow-hidden bg-ink-900 p-12 lg:flex lg:flex-col lg:justify-between">
+        <div
+          aria-hidden
+          className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-brand-600/25 blur-3xl"
+        />
+        <div
+          aria-hidden
+          className="absolute -bottom-32 -left-20 h-96 w-96 rounded-full bg-ai-600/20 blur-3xl"
+        />
+
+        <div className="relative flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-sm bg-brand-600">
+            <Building2 className="h-5 w-5 text-white" strokeWidth={2} aria-hidden />
+          </span>
+          <span className="font-bold text-white">Aqar AI</span>
+        </div>
+
+        <div className="relative max-w-md">
+          <h2 className="text-3xl font-bold leading-tight tracking-tight text-white">
+            Your inventory, in front of buyers who are ready.
+          </h2>
+          <p className="mt-4 text-sm leading-relaxed text-ink-300">
+            Upload projects, units, documents and 3D models. Our AI assistant matches them to real
+            buyer requirements and sends you qualified leads.
+          </p>
+        </div>
+
+        <p className="relative text-xs text-ink-400">Egyptian real estate · AI powered</p>
+      </div>
+
+      {/* Form */}
+      <div className="flex items-center justify-center px-6 py-12">
+        <div className="w-full max-w-sm">
+          <div className="mb-8 lg:hidden">
+            <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-sm bg-brand-700">
+              <Building2 className="h-5 w-5 text-white" strokeWidth={2} aria-hidden />
+            </span>
+          </div>
+
+          <h1 className="text-2xl font-bold tracking-tight text-ink-900">Developer Portal</h1>
+          <p className="mt-1.5 text-sm text-ink-500">
+            Sign in to manage your inventory and leads.
+          </p>
+
+          <Card className="mt-7">
+            <form onSubmit={submit} className="space-y-4" noValidate>
+              <Input
+                label="Email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@developer.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+              <Input
+                label="Password"
+                type="password"
+                autoComplete="current-password"
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+              {error && (
+                <p role="alert" className="text-xs text-danger-600">
+                  {error}
+                </p>
+              )}
+              <Button type="submit" loading={busy} className="w-full">
+                Sign in
+              </Button>
+            </form>
+          </Card>
+
+          <p className="mt-6 text-center text-xs text-ink-400">
+            Need access? Ask your platform administrator.
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

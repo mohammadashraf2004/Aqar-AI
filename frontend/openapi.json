@@ -8088,6 +8088,18 @@
           },
           "visualization_status": {
             "$ref": "#/components/schemas/VisualizationStatus"
+          },
+          "model_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Url",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -8097,7 +8109,8 @@
           "thumbnail_url",
           "floor_plan_url",
           "virtual_tour_url",
-          "visualization_status"
+          "visualization_status",
+          "model_url"
         ],
         "title": "UnitVisualizationOut"
       },

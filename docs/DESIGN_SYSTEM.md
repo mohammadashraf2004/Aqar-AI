@@ -1,0 +1,129 @@
+# Design system — Aqar AI
+
+Single source of truth: **`frontend/shared/src/tokens.ts`**. The two Tailwind
+configs (`mobile/tailwind.config.js`, `portal/tailwind.config.ts`) mirror it
+because neither build can consume the TS module at config time — **change the
+token file first, then mirror**.
+
+Derived from a `ui-ux-pro-max --design-system` query for *"real estate property
+marketplace premium trust"*, with three deliberate departures noted below.
+
+---
+
+## Palette
+
+| Role | Token | Hex | Used for |
+|---|---|---|---|
+| Primary | `brand.700` | `#0F766E` | Primary CTAs, active nav, links, key figures |
+| Primary tint | `brand.50` | `#F0FDFA` | Selected rows, payment-plan header, badges |
+| Accent | `accent.700` | `#0369A1` | Secondary/informational emphasis, "thinking" state |
+| AI | `ai.600` | `#7C3AED` | Assistant, chat, voice, match scores — **only** AI surfaces |
+| Gold | `gold.600` | `#D97706` | Verified / premium markers |
+| Ink | `ink.900…200` | `#0B1220`→`#CBD5E1` | Text and structure (slate-cool) |
+| Surface | `surface.0…300` | `#FFFFFF`→`#CBD5E1` | Backgrounds, cards, dividers |
+| Status | `success` `warning` `danger` `info` | 50/500/600/700 each | Availability, validation, alerts |
+
+**Teal, not emerald.** The tool's evidence for real estate is "trust teal +
+professional blue"; the previous emerald read as eco/fintech. AI keeps a
+separate violet so a buyer can always tell what the machine produced.
+
+Every semantic colour is a **scale**, not a flat value — `text-danger` alone
+resolves to nothing. Always use a shade: `text-danger-600`.
+
+## Typography — Rubik
+
+One variable family, `400/500/600/700`, covering **latin + arabic** subsets.
+Mobile loads it via `@expo-google-fonts/rubik`; portal via `next/font/google`
+with `--font-rubik`.
+
+> The tool suggested Cinzel/Josefin Sans. **Rejected** — Cinzel has no Arabic
+> glyphs, which would break every RTL screen in an Egyptian product. Rubik keeps
+> one typographic voice in both directions.
+
+Scale (modular, 12→44): `xs 12 · sm 14 · base 16 · lg 18 · xl 20 · 2xl 24 ·
+3xl 30 · 4xl 36 · display 44`. Body line-height never below 1.5; headings
+tighten as they grow. Money and counts use `tabular` / `font-variant-numeric:
+tabular-nums` so columns align.
+
+## Spacing, radius, elevation
+
+- **Spacing** on a 4/8 rhythm: `4 8 12 16 24 32 48 64`. Section spacing tiers:
+  16 / 24 / 32.
+- **Radius**: `xs 6 · sm 10 · md 14 · lg 18 · xl 24 · 2xl 32 · pill 999`.
+- **Elevation** replaces glassmorphism (the tool's style pick). Backdrop blur
+  costs GPU in RN lists and hurts contrast in a data-dense portal. Four steps:
+  `xs sm md lg`, plus `brand`/`ai` coloured glows for hero surfaces only.
+
+## Motion
+
+`motion.duration` = `instant 100 · fast 160 · base 220 · slow 320 · deliberate 480`,
+chosen by distance and complexity — never one duration everywhere. Portal honours
+`prefers-reduced-motion` globally in `globals.css`; the mobile voice orb stops
+its loop whenever the session is inactive.
+
+## Icons
+
+**Lucide only** — `lucide-react` (portal), `lucide-react-native` (mobile). No
+emoji as structural icons: they're font-dependent, inconsistent across platforms,
+and can't be themed. One stroke weight (`2`), token sizes (`14/16/20/24/28/40`).
+Decorative icons get `aria-hidden`; standalone icon controls get an
+`accessibilityLabel` / `aria-label`.
+
+## Interaction rules
+
+- Touch targets ≥ 44pt (iOS) / 48dp (Android) — `touch.min` / `touch.comfortable`.
+  Small icons get `hitSlop`.
+- Press feedback is **opacity/colour only**, never layout-shifting transforms.
+- Disabled controls carry real `disabled` + `accessibilityState`, not just dim styling.
+- Keyboard focus rings are never removed; the portal defines a global
+  `:focus-visible` ring.
+- Status is never conveyed by colour alone — every badge carries a text label.
+
+## Component inventory
+
+**Mobile** (`mobile/src/components/ui.tsx`): `Screen` `Card` `Text` `Display`
+`Heading` `Subheading` `Eyebrow` `Muted` `Button` `IconButton` `Chip` `Badge`
+`Skeleton` `Divider` `SectionHeader` `Stack`.
+Button variants: `primary · secondary · ghost · ai · danger · onDark`
+(`onDark` exists because `secondary`'s dark label is unreadable on a dark card).
+
+**Portal** (`portal/src/components/ui.tsx`): `Card` `PageHeader` `Button` `Input`
+`Select` `Badge` `ErrorBox` `Empty` `Skeleton` `StatCard` `DataTable`.
+`DataTable` scrolls inside its own `overflow-x-auto` container so the page never
+scrolls sideways; rows are keyboard-operable when clickable.
+
+## Verification performed
+
+Rendered in headless Chromium at 390×844 (mobile) and 1440×900 (portal). Three
+defects found and fixed from the first screenshot pass:
+
+1. AI hero body copy at `ink.300` on `ink.900` — below 4.5:1. Now `surface.200`.
+2. The violet glow painted over that copy (absolute elements stack above
+   siblings in RN regardless of order). Now explicit `zIndex`, and dimmed to /20.
+3. "Type instead" used `secondary` on a dark card — dark label on dark fill.
+   New `onDark` variant.
+
+Also caught at runtime: `useAnimatedValue` (voice orb pulse) only exists in
+React Native 0.77+; this project is on 0.76. Replaced with
+`useRef(new Animated.Value(0)).current`.
+
+## Working notes
+
+**Hot reload does not work here.** WSL cannot receive inotify events for files
+on `/mnt/d`, so neither Next's fast refresh nor Metro's fires for edits made
+from Windows. Restart the dev server (`npx expo start -c`, or
+`rm -rf .next && npm run dev`) to see changes — otherwise you are looking at
+stale code.
+
+**Toolchain pins** these changes required (all in `frontend/package.json`
+overrides or workspace devDeps):
+
+| Pin | Why |
+|---|---|
+| `vitest@^3` | v4 needs Node 20+ (`node:util` `styleText`); WSL has Node 18 |
+| `jsdom@25` (portal) | jsdom 30 pulls an ESM-only encoder Node 18 can't `require` |
+| `vite@^6` + `@vitejs/plugin-react@^4` | plugin-react 6 expects Vite 7 |
+| `moduleNameMapper` → lucide CJS | jest-expo resolves lucide's `react-native` condition to `.mjs`, which babel-jest won't transform |
+| `vitest.setup.ts` extends matchers manually | hoisted `@testing-library/jest-dom` can't resolve the workspace-local `vitest` |
+
+Upgrading WSL to Node 20+ would let most of these float back up.
