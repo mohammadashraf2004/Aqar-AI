@@ -69,6 +69,18 @@ export default {
         md: "14px",
         lg: "18px",
         xl: "24px",
+        "2xl": "32px",
+        pill: "999px",
+      },
+      // Mirrors `gradient` in ../shared/src/tokens.ts. Same two stops the
+      // mobile masthead and tab capsule use — 135° so the ramp runs the same
+      // top-left → bottom-right direction as LinearGradient's {0,0}→{1,1}.
+      backgroundImage: {
+        brand: "linear-gradient(135deg, #115E59 0%, #0D9488 100%)",
+        "brand-deep": "linear-gradient(135deg, #134E4A 0%, #0F766E 100%)",
+        ai: "linear-gradient(135deg, #6D28D9 0%, #8B5CF6 100%)",
+        ink: "linear-gradient(135deg, #0B1220 0%, #1E293B 100%)",
+        gold: "linear-gradient(135deg, #D97706 0%, #F59E0B 100%)",
       },
       fontFamily: {
         sans: ["var(--font-rubik)", "system-ui", "sans-serif"],
@@ -78,6 +90,11 @@ export default {
         sm: "0 2px 8px rgba(11,18,32,0.06)",
         md: "0 6px 20px rgba(11,18,32,0.08)",
         lg: "0 16px 40px rgba(11,18,32,0.12)",
+        // Elevation tinted by the surface casting it — a teal button dropping a
+        // grey shadow reads as pasted on, a teal-tinted one reads as lit. This
+        // is the web equivalent of mobile's `glow()`.
+        brand: "0 8px 24px rgba(15,118,110,0.24)",
+        ai: "0 8px 28px rgba(124,58,237,0.28)",
       },
       transitionTimingFunction: {
         standard: "cubic-bezier(0.2, 0, 0, 1)",

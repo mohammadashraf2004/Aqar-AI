@@ -81,6 +81,67 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
     PASSWORD_HASH_SCHEME: Literal["argon2", "bcrypt"] = "argon2"
 
+    # ─────────────────────────── Security posture ───────────────
+    # Hardening switches (security spec §21, §35, §44–47, §69, §105–107).
+    # Defaults are safe for local dev; `validate_production()` rejects the
+    # permissive ones when ENV=prod.
+    SECURITY_HEADERS_ENABLED: bool = True
+    CSP_POLICY: str | None = None  # None → CSP_DEFAULT in core.http_security
+    HSTS_MAX_AGE: int = 31_536_000  # 1 year
+    HSTS_ENABLED: bool = True  # emitted only on https requests
+    TRUSTED_HOSTS: list[str] = Field(default_factory=lambda: ["*"])
+    # Request body ceiling enforced before the route sees anything (§69).
+    MAX_REQUEST_BYTES: int = 100 * 1024 * 1024  # covers the 80 MB 3D ceiling
+    MAX_JSON_BYTES: int = 1 * 1024 * 1024
+
+    # ─────────────────────────── Rate limiting (§21–22) ─────────
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_WINDOW_SECONDS: int = 60
+    RATE_LIMIT_PUBLIC: int = 120       # unauthenticated reads / min
+    RATE_LIMIT_AUTHENTICATED: int = 300
+    RATE_LIMIT_SEARCH: int = 60
+    RATE_LIMIT_AI: int = 20            # /chat and other LLM turns
+    RATE_LIMIT_VOICE_TOKEN: int = 6    # Gemini Live session mints / min
+    RATE_LIMIT_UPLOAD: int = 20
+    RATE_LIMIT_ADMIN: int = 60
+    RATE_LIMIT_PASSWORD: int = 5       # login / register / reset per min
+    # Progressive delay on repeated auth failures (§10). Never a permanent lock.
+    LOGIN_FAILURE_THRESHOLD: int = 5
+    LOGIN_FAILURE_WINDOW_SECONDS: int = 900
+    LOGIN_BLOCK_BASE_SECONDS: int = 30
+    LOGIN_BLOCK_MAX_SECONDS: int = 900
+
+    # ─────────────────────────── AI guardrails (§22–23) ─────────
+    AI_MAX_PROMPT_CHARS: int = 4000
+    AI_MAX_TOOL_CALLS_PER_TURN: int = 12
+    AI_MAX_GRAPH_STEPS: int = 25
+    AI_TURN_TIMEOUT_SECONDS: int = 60
+    AI_MAX_CONTEXT_CHARS: int = 24_000
+    AI_MAX_RETRIEVED_CHARS: int = 4000  # per retrieved chunk fed to a model
+
+    # ─────────────────────────── Voice abuse limits (§7) ────────
+    VOICE_MAX_CONCURRENT_SESSIONS: int = 2
+    VOICE_MAX_SESSIONS_PER_DAY: int = 40
+    VOICE_MAX_SESSION_SECONDS: int = 900
+
+    # ─────────────────────────── Session / MFA (§9, §11) ────────
+    MFA_ISSUER: str = "AI Real Estate"
+    MFA_REQUIRED_FOR_ADMINS: bool = False  # flip on once admins have enrolled
+    PASSWORD_RESET_TTL_MINUTES: int = 30
+
+    # ─────────────────────────── External fetch / SSRF (§32) ────
+    # Hostnames the backend may reach when it follows a user-supplied URL.
+    # Empty list = no outbound fetching of user URLs at all (current default).
+    URL_FETCH_ALLOWED_HOSTS: list[str] = Field(default_factory=list)
+    URL_ALLOW_HTTP: bool = True  # dev convenience; forced False in prod
+
+    # ─────────────────────────── Ingestion limits (§84) ─────────
+    IMPORT_MAX_ROWS: int = 20_000
+    IMPORT_MAX_COLUMNS: int = 60
+    IMPORT_MAX_MB: int = 15
+    IMPORT_TIMEOUT_SECONDS: int = 60
+    IMAGE_MAX_MB: int = 8
+
     # ─────────────────────────── File upload ────────────────────
     FILE_ALLOWED_TYPES: list[str] = Field(
         default_factory=lambda: [
@@ -187,6 +248,54 @@ class Settings(BaseSettings):
     # ─────────────────────────── i18n ──────────────────────────
     PRIMARY_LANG: str = "ar"
     DEFAULT_LANG: str = "en"
+
+    # ─────────────────────────── Audit log (§57, §102) ──────────
+    AUDIT_ENABLED: bool = True
+    AUDIT_RETENTION_DAYS: int = 365
+
+    # ─────────────────────────── Production guardrails ──────────
+    @property
+    def is_prod(self) -> bool:
+        return self.ENV in ("staging", "prod")
+
+    def production_issues(self) -> list[str]:
+        """Configuration that must never reach staging/production (§44, §60, §5)."""
+        issues: list[str] = []
+        if self.DEBUG:
+            issues.append("DEBUG must be false outside local/dev")
+        if self.JWT_SECRET.get_secret_value() in ("change-me-in-prod", "", "secret"):
+            issues.append("JWT_SECRET is still the default placeholder")
+        if len(self.JWT_SECRET.get_secret_value()) < 32:
+            issues.append("JWT_SECRET must be at least 32 characters")
+        if "*" in self.CORS_ORIGINS:
+            issues.append("CORS_ORIGINS must list explicit origins, never '*'")
+        if any(o.startswith("http://") for o in self.CORS_ORIGINS):
+            issues.append("CORS_ORIGINS must be https:// in production")
+        if "*" in self.TRUSTED_HOSTS:
+            issues.append("TRUSTED_HOSTS must list explicit hostnames")
+        if self.POSTGRES_PASSWORD.get_secret_value() in ("postgres", "password", ""):
+            issues.append("POSTGRES_PASSWORD is a well-known default")
+        if not self.RATE_LIMIT_ENABLED:
+            issues.append("RATE_LIMIT_ENABLED must stay true")
+        if not self.SECURITY_HEADERS_ENABLED:
+            issues.append("SECURITY_HEADERS_ENABLED must stay true")
+        if self.REDIS_URL is None:
+            issues.append("REDIS_URL must be set so rate limits are shared across workers")
+        if self.URL_ALLOW_HTTP:
+            issues.append("URL_ALLOW_HTTP must be false in production")
+        if self.VOICE_STORE_AUDIO:
+            issues.append("VOICE_STORE_AUDIO must stay false (§101)")
+        return issues
+
+    def validate_production(self) -> None:
+        """Raise on an unsafe production configuration. Called at startup."""
+        if not self.is_prod:
+            return
+        issues = self.production_issues()
+        if issues:
+            raise RuntimeError(
+                f"unsafe configuration for ENV={self.ENV}: " + "; ".join(issues)
+            )
 
     # ─────────────────────────── Back-compat aliases ───────────
     # Legacy names still referenced by not-yet-migrated modules.

@@ -30,6 +30,16 @@ async def replace_preferences(
 async def merge_preferences(
     body: dict, session: DbSession, user: CurrentUser
 ) -> UserPreferences:
+    """Partial preference update.
+
+    The body is a free-form dict only so a caller can send a subset. It is
+    merged and then re-validated through ``UserPreferences``, which rejects
+    unknown keys — so nothing outside the declared shape can reach the JSONB
+    column (§16–17). The key count is bounded first, since validation of an
+    enormous object is itself the cost.
+    """
+    if len(body) > 40:
+        raise HTTPException(422, "too many preference keys")
     merged = {**(user.preferences or {}), **{k: v for k, v in body.items() if v is not None}}
     try:
         validated = UserPreferences(**merged)  # reject unknown / bad shapes

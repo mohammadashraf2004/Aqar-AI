@@ -7,8 +7,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
 from core.config import get_settings
+from core.errors import install_error_handlers
+from core.http_security import BodySizeLimitMiddleware, SecurityHeadersMiddleware
 from core.logging import configure_logging, get_logger
 from core.middleware import RequestContextMiddleware
 from core.observability import configure_langsmith
@@ -25,6 +28,13 @@ logger = get_logger(__name__)
 async def lifespan(app: FastAPI):
     settings = get_settings()
     configure_logging(settings)
+    # Refuse to start on an unsafe production configuration rather than
+    # silently serving with CORS "*", DEBUG on or a placeholder JWT secret
+    # (security spec §44, §60, §5).
+    settings.validate_production()
+    for issue in settings.production_issues():
+        if not settings.is_prod:
+            logger.warning("config.not_production_ready", issue=issue)
     configure_langsmith()
 
     # Shared async session factory (new + legacy code).
@@ -59,17 +69,52 @@ async def lifespan(app: FastAPI):
         logger.info("app.shutdown")
 
 
-def create_app() -> FastAPI:
+def install_security_middleware(app: FastAPI) -> None:
+    """Attach the cross-cutting security middleware (security spec §106).
+
+    Extracted from ``create_app`` so the test suite can build an app on the
+    same stack the server runs. Security middleware that only exists in
+    production is security middleware nobody tests.
+
+    Ordering note: Starlette applies middleware in reverse registration order,
+    so the last one added is the outermost. ``BodySizeLimitMiddleware`` is
+    added last and therefore sees the request first — it can reject an
+    oversized upload before anything else allocates for it (§69).
+    """
     settings = get_settings()
-    app = FastAPI(title=settings.APP_NAME, version=settings.APP_VERSION, lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.CORS_ORIGINS,
+        # Credentialed requests from any origin is the combination that turns
+        # CORS into a vulnerability, so the two are mutually exclusive (§44).
         allow_credentials="*" not in settings.CORS_ORIGINS,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+        expose_headers=["X-Request-ID", "Retry-After"],
+        max_age=600,
     )
+    if "*" not in settings.TRUSTED_HOSTS:
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.TRUSTED_HOSTS)
+    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestContextMiddleware)
+    app.add_middleware(BodySizeLimitMiddleware)
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(
+        title=settings.APP_NAME,
+        version=settings.APP_VERSION,
+        lifespan=lifespan,
+        # Interactive docs describe every endpoint and schema in the system.
+        # Useful in dev, free reconnaissance in production (§59, §64).
+        docs_url=None if settings.is_prod else "/docs",
+        redoc_url=None if settings.is_prod else "/redoc",
+        openapi_url=None if settings.is_prod else "/openapi.json",
+    )
+
+    install_security_middleware(app)
+    install_error_handlers(app)
     setup_metrics(app)
 
     # Legacy routers (retired phase-by-phase).

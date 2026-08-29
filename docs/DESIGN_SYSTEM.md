@@ -10,6 +10,33 @@ marketplace premium trust"*, with three deliberate departures noted below.
 
 ---
 
+## One product, two devices — how the palette is applied
+
+Both apps draw from the same tokens, so the identity can't come from *which*
+colours are used. It comes from **where the saturation goes**:
+
+> **Saturated chrome framing quiet white documents.**
+
+- **Chrome** — the persistent furniture — carries `gradient.brandDeep`, with the
+  active destination marked by a filled `gradient.brand` capsule and a teal-tinted
+  glow. Mobile puts this in the masthead and the floating tab bar; the portal runs
+  the identical treatment down the left rail and across the login hero.
+- **Documents** — cards, tables, forms — stay white on `surface-50`, always. This
+  is where the work happens and colour would only compete with the data.
+- **Violet is reserved.** `gradient.ai` means "this is the AI" and nothing else —
+  the Assistant tab, the assistant panel, AI-sourced lead counts. Spending it on
+  ordinary chrome breaks the code that teaches users what the violet means.
+
+The gradient ramps are canonical in `tokens.ts` (`gradient`). Mobile feeds the
+tuple straight to `LinearGradient`; the portal mirrors each pair into
+`backgroundImage` in its Tailwind config as a 135° `linear-gradient`, matching
+`LinearGradient`'s `{x:0,y:0} → {x:1,y:1}` direction.
+
+Only the chrome's *shape* differs, because the device does: a floating pill bar
+along the bottom of a phone, a fixed rail down the side of a desktop.
+
+---
+
 ## Palette
 
 | Role | Token | Hex | Used for |

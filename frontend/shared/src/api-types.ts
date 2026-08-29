@@ -130,7 +130,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Healthz */
+        /**
+         * Healthz
+         * @description Liveness. Deliberately says nothing about the deployment.
+         */
         get: operations["healthz_api_v1_healthz_get"];
         put?: never;
         post?: never;
@@ -147,8 +150,32 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Readyz */
+        /**
+         * Readyz
+         * @description Readiness. A failed database check surfaces as a 500 from the handler,
+         *     which is all a load balancer needs to know.
+         */
         get: operations["readyz_api_v1_readyz_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/internal/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Internal Health
+         * @description Operator view. Platform admins only, and still no secrets (§105).
+         */
+        get: operations["internal_health_api_v1_internal_health_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -186,6 +213,9 @@ export interface paths {
         /**
          * Login
          * @description OAuth2 password flow: ``username`` field carries the email.
+         *
+         *     The form flow has nowhere to put a TOTP code, so an MFA-enrolled account
+         *     must use ``/auth/login/json``. The 401 payload says so explicitly.
          */
         post: operations["login_api_v1_auth_login_post"];
         delete?: never;
@@ -228,6 +258,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Logout
+         * @description Revoke the presented access token (and refresh token, if supplied).
+         */
+        post: operations["logout_api_v1_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Logout All
+         * @description Invalidate every token issued to this account (§9).
+         */
+        post: operations["logout_all_api_v1_auth_logout_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/me": {
         parameters: {
             query?: never;
@@ -239,6 +309,115 @@ export interface paths {
         get: operations["me_api_v1_auth_me_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/reset-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Password Reset
+         * @description Always reports acceptance — a different answer for unknown addresses
+         *     would turn this endpoint into an account-enumeration oracle.
+         */
+        post: operations["request_password_reset_api_v1_auth_password_reset_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Password Reset */
+        post: operations["confirm_password_reset_api_v1_auth_password_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change Password */
+        post: operations["change_password_api_v1_auth_password_change_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mfa Setup
+         * @description Start TOTP enrolment. The secret is shown once, here, and never again.
+         */
+        post: operations["mfa_setup_api_v1_auth_mfa_setup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mfa Activate */
+        post: operations["mfa_activate_api_v1_auth_mfa_activate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mfa Disable */
+        post: operations["mfa_disable_api_v1_auth_mfa_disable_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -271,7 +450,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add Member */
+        /**
+         * Add Member
+         * @description Grant a user access to a developer's tenant.
+         *
+         *     A permission change is exactly the kind of action that has to be
+         *     reconstructable months later, so it is audited with actor, target and the
+         *     role granted (§57).
+         */
         post: operations["add_member_api_v1_admin_developers__developer_id__members_post"];
         delete?: never;
         options?: never;
@@ -359,11 +545,18 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Unit */
+        /**
+         * Delete Unit
+         * @description Destructive: developer admins (and platform admins) only (§12, §24).
+         */
         delete: operations["delete_unit_api_v1_developer__developer_id__projects__project_id__units__unit_id__delete"];
         options?: never;
         head?: never;
-        /** Update Unit */
+        /**
+         * Update Unit
+         * @description Price and availability changes are audited — the database is the sole
+         *     authority for both, so every change to them needs an owner (§57, §73).
+         */
         patch: operations["update_unit_api_v1_developer__developer_id__projects__project_id__units__unit_id__patch"];
         trace?: never;
     };
@@ -393,7 +586,13 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Import Inventory */
+        /**
+         * Import Inventory
+         * @description Bulk inventory import (§72, §84).
+         *
+         *     Size, row, column and time limits live in the importer; a dry run writes
+         *     nothing, and a committed run is one transaction that rolls back whole.
+         */
         post: operations["import_inventory_api_v1_developer__developer_id__projects__project_id__inventory_import_post"];
         delete?: never;
         options?: never;
@@ -411,7 +610,15 @@ export interface paths {
         /** List Documents */
         get: operations["list_documents_api_v1_developer__developer_id__projects__project_id__documents_get"];
         put?: never;
-        /** Upload Document */
+        /**
+         * Upload Document
+         * @description Ingest a document into the project knowledge base.
+         *
+         *     ``visibility`` decides who the resulting chunks may be retrieved for
+         *     (§28). Left unset it is derived from ``document_type`` — brochures and FAQs
+         *     public, price lists tenant-only, contracts private — so a developer has to
+         *     opt *in* to exposing something sensitive rather than opt out.
+         */
         post: operations["upload_document_api_v1_developer__developer_id__projects__project_id__documents_post"];
         delete?: never;
         options?: never;
@@ -495,7 +702,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Developer Lead Detail */
+        /**
+         * Developer Lead Detail
+         * @description Leads carry a buyer's contact details, so *reads* are audited too (§81).
+         */
         get: operations["developer_lead_detail_api_v1_developer__developer_id__leads__lead_id__get"];
         put?: never;
         post?: never;
@@ -796,7 +1006,16 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Merge Preferences */
+        /**
+         * Merge Preferences
+         * @description Partial preference update.
+         *
+         *     The body is a free-form dict only so a caller can send a subset. It is
+         *     merged and then re-validated through ``UserPreferences``, which rejects
+         *     unknown keys — so nothing outside the declared shape can reach the JSONB
+         *     column (§16–17). The key count is bounded first, since validation of an
+         *     enormous object is itself the cost.
+         */
         patch: operations["merge_preferences_api_v1_me_preferences_patch"];
         trace?: never;
     };
@@ -866,6 +1085,9 @@ export interface paths {
         /**
          * Voice Token
          * @description Authenticated. Mints a single-use, short-lived Gemini Live token.
+         *
+         *     Rate limited on top of the per-user concurrency and daily caps enforced in
+         *     the service, because each mint is a billable upstream session (§7).
          */
         post: operations["voice_token_api_v1_voice_token_post"];
         delete?: never;
@@ -925,6 +1147,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/voice/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Voice End
+         * @description Close a session and release its concurrency slot (§7).
+         *
+         *     Clients should call this on hang-up. Sessions that never do are retired by
+         *     the duration cap on the next mint, so a missed call costs a slot for at
+         *     most ``VOICE_MAX_SESSION_SECONDS``.
+         */
+        post: operations["voice_end_api_v1_voice_end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/developers/{developer_id}": {
         parameters: {
             query?: never;
@@ -966,7 +1212,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Project Units */
+        /**
+         * List Project Units
+         * @description Public unit list for a project.
+         *
+         *     ``status=hidden`` is answered with an empty list rather than an error: the
+         *     public catalog has no hidden units, so there is nothing to report either
+         *     way (§13, §66).
+         */
         get: operations["list_project_units_api_v1_projects__project_id__units_get"];
         put?: never;
         post?: never;
@@ -983,7 +1236,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Unit */
+        /**
+         * Get Unit
+         * @description Public unit detail.
+         *
+         *     A hidden unit answers 404, the same as one that does not exist — otherwise
+         *     the endpoint confirms which ids a developer has pulled from sale (§14).
+         */
         get: operations["get_unit_api_v1_units__unit_id__get"];
         put?: never;
         post?: never;
@@ -1104,6 +1363,7 @@ export interface components {
             /** @default other */
             document_type: components["schemas"]["DocumentType"];
             language?: components["schemas"]["Language"] | null;
+            visibility?: components["schemas"]["DocumentVisibility"] | null;
         };
         /** Body_upload_unit_model_api_v1_developer__developer_id__projects__project_id__units__unit_id__visualization_model_post */
         Body_upload_unit_model_api_v1_developer__developer_id__projects__project_id__units__unit_id__visualization_model_post: {
@@ -1214,6 +1474,7 @@ export interface components {
             /** Title */
             title: string;
             document_type: components["schemas"]["DocumentType"];
+            visibility: components["schemas"]["DocumentVisibility"];
             language: components["schemas"]["Language"] | null;
             /** Source Name */
             source_name: string | null;
@@ -1242,6 +1503,25 @@ export interface components {
          * @enum {string}
          */
         DocumentType: "brochure" | "faq" | "policy" | "spec" | "contract" | "amenity" | "price_list" | "maintenance" | "delivery" | "other";
+        /**
+         * DocumentVisibility
+         * @description Who a RAG document (and therefore its chunks) may be retrieved for.
+         *
+         *     Enforced in the retrieval layer *before* results are returned — never by
+         *     the LLM (security spec §28–29).
+         * @enum {string}
+         */
+        DocumentVisibility: "public" | "tenant" | "private";
+        /** EndSessionRequest */
+        EndSessionRequest: {
+            /** Session Id */
+            session_id: string;
+            /**
+             * Reason
+             * @default client
+             */
+            reason: string;
+        };
         /**
          * Finishing
          * @enum {string}
@@ -1365,7 +1645,17 @@ export interface components {
             /** Fts Rank */
             fts_rank?: number | null;
         };
-        /** KnowledgeFilters */
+        /**
+         * KnowledgeFilters
+         * @description Caller-supplied *narrowing* only.
+         *
+         *     Every field here can only make a retrieval more specific. Widening is
+         *     impossible by construction: the authorization boundary is
+         *     :class:`RetrievalScope`, which is derived from the authenticated principal
+         *     and intersected with these filters in the SQL (security spec §28–29). A
+         *     client passing ``developer_id`` of somebody else's tenant narrows to the
+         *     empty set — it does not reach their documents.
+         */
         KnowledgeFilters: {
             /** Developer Id */
             developer_id?: number | null;
@@ -1466,6 +1756,8 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+            /** Mfa Code */
+            mfa_code?: string | null;
         };
         /** MemberAddRequest */
         MemberAddRequest: {
@@ -1483,11 +1775,63 @@ export interface components {
             developer_id: number;
             role: components["schemas"]["UserRole"];
         };
+        /** MfaActivateRequest */
+        MfaActivateRequest: {
+            /** Code */
+            code: string;
+        };
+        /**
+         * MfaSetupResponse
+         * @description Returned once, at enrolment. The secret is never retrievable again.
+         */
+        MfaSetupResponse: {
+            /** Secret */
+            secret: string;
+            /** Provisioning Uri */
+            provisioning_uri: string;
+            /**
+             * Digits
+             * @default 6
+             */
+            digits: number;
+            /**
+             * Period
+             * @default 30
+             */
+            period: number;
+        };
         /**
          * ModelFormat
          * @enum {string}
          */
         ModelFormat: "glb" | "gltf";
+        /** PasswordChangeRequest */
+        PasswordChangeRequest: {
+            /** Current Password */
+            current_password: string;
+            /** New Password */
+            new_password: string;
+        };
+        /** PasswordResetConfirm */
+        PasswordResetConfirm: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Token */
+            token: string;
+            /** New Password */
+            new_password: string;
+        };
+        /** PasswordResetRequest */
+        PasswordResetRequest: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+        };
         /** PaymentPlanCalcRequest */
         PaymentPlanCalcRequest: {
             /**
@@ -2189,7 +2533,13 @@ export interface components {
             /** Model Url */
             readonly model_url: string | null;
         };
-        /** UserOut */
+        /**
+         * UserOut
+         * @description Explicit response shape — never the ORM row (§66).
+         *
+         *     ``password_hash``, ``mfa_secret``, ``token_version`` and the reset-token
+         *     columns exist on the model and deliberately do not appear here.
+         */
         UserOut: {
             /** Id */
             id: number;
@@ -2203,6 +2553,11 @@ export interface components {
             role: components["schemas"]["UserRole"];
             /** Is Active */
             is_active: boolean;
+            /**
+             * Mfa Enabled
+             * @default false
+             */
+            mfa_enabled: boolean;
             /**
              * Memberships
              * @default []
@@ -2359,7 +2714,14 @@ export interface components {
          * @enum {string}
          */
         ViewingStatus: "requested" | "confirmed" | "completed" | "cancelled" | "no_show";
-        /** VisualizationLinks */
+        /**
+         * VisualizationLinks
+         * @description Developer-supplied links stored against a unit.
+         *
+         *     Validated at the schema boundary as well as in ``VisualizationService`` —
+         *     a caller gets a clean 422 here, and the service check still stands for any
+         *     other path into the same field (§33, §42).
+         */
         VisualizationLinks: {
             /** Floor Plan Url */
             floor_plan_url?: string | null;
@@ -2665,6 +3027,26 @@ export interface operations {
             };
         };
     };
+    internal_health_api_v1_internal_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
     register_api_v1_auth_register_post: {
         parameters: {
             query?: never;
@@ -2797,6 +3179,55 @@ export interface operations {
             };
         };
     };
+    logout_api_v1_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RefreshRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    logout_all_api_v1_auth_logout_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     me_api_v1_auth_me_get: {
         parameters: {
             query?: never;
@@ -2813,6 +3244,183 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+        };
+    };
+    request_password_reset_api_v1_auth_password_reset_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_password_reset_api_v1_auth_password_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetConfirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_password_api_v1_auth_password_change_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mfa_setup_api_v1_auth_mfa_setup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaSetupResponse"];
+                };
+            };
+        };
+    };
+    mfa_activate_api_v1_auth_mfa_activate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MfaActivateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mfa_disable_api_v1_auth_mfa_disable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MfaActivateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -4430,6 +5038,37 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ResumptionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    voice_end_api_v1_voice_end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndSessionRequest"];
             };
         };
         responses: {

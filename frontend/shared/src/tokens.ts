@@ -137,6 +137,31 @@ export const shadow = {
 } as const;
 
 /**
+ * Two-stop gradient ramps — the shared identity, dark stop first so white text
+ * always sits on the strong end.
+ *
+ * Canonical here rather than in either app, because both now render them: the
+ * mobile masthead / tab capsule and the portal sidebar are the same surface
+ * viewed on two devices. Mobile feeds the tuple straight to `LinearGradient`;
+ * the portal mirrors the pair into `backgroundImage` in its Tailwind config.
+ *
+ * The colour code is load-bearing: teal is the product, **violet always means
+ * "this is the AI"**. Never spend violet on ordinary chrome.
+ */
+export const gradient = {
+  /** Primary chrome: primary buttons, active nav capsule, selected chips. */
+  brand: [colors.brand[800], colors.brand[600]],
+  /** Deeper ramp for large fills, where the light stop would go washy. */
+  brandDeep: [colors.brand[900], colors.brand[700]],
+  /** Assistant surfaces only. */
+  ai: [colors.ai[700], colors.ai[500]],
+  /** Neutral dark — 3D viewer chrome, dark cards. */
+  ink: [colors.ink[900], colors.ink[700]],
+  /** Verified / premium inventory. */
+  gold: [colors.gold[600], colors.gold[500]],
+} as const satisfies Record<string, readonly [string, string]>;
+
+/**
  * Motion tokens — duration chosen by distance/complexity, never one value
  * everywhere (pro-rules: "Animation timing"). Honour reduced-motion at use.
  */
@@ -174,6 +199,7 @@ export const statusColor: Record<string, string> = {
 
 export const tokens = {
   colors,
+  gradient,
   radius,
   spacing,
   typography,

@@ -67,6 +67,18 @@ class UnitStatus(StrEnum):
     def recommendable(cls) -> set[UnitStatus]:
         return {cls.AVAILABLE}
 
+    @classmethod
+    def publicly_visible(cls) -> set[UnitStatus]:
+        """Statuses a non-owner may see (security spec §13, §66).
+
+        ``HIDDEN`` is a developer's explicit "do not show this" and is
+        commercially sensitive — a unit pulled from sale, mispriced, or held for
+        a specific buyer. Reserved and sold units stay visible because the
+        catalog reports them as unavailable, which is useful market signal;
+        hidden ones are not the public's business at all.
+        """
+        return {cls.AVAILABLE, cls.RESERVED, cls.SOLD, cls.UNAVAILABLE}
+
 
 class Finishing(StrEnum):
     NONE = "none"
@@ -161,6 +173,31 @@ class ViewingStatus(StrEnum):
 class ConversationChannel(StrEnum):
     TEXT = "text"
     VOICE = "voice"
+
+
+class DocumentVisibility(StrEnum):
+    """Who a RAG document (and therefore its chunks) may be retrieved for.
+
+    Enforced in the retrieval layer *before* results are returned — never by
+    the LLM (security spec §28–29).
+    """
+
+    PUBLIC = "public"    # any caller, including anonymous chat users
+    TENANT = "tenant"    # only members of the owning developer, and platform admins
+    PRIVATE = "private"  # only platform admins / explicit direct access
+
+
+class AuditResult(StrEnum):
+    SUCCESS = "success"
+    DENIED = "denied"
+    FAILURE = "failure"
+
+
+class VoiceSessionStatus(StrEnum):
+    ACTIVE = "active"
+    ENDED = "ended"
+    EXPIRED = "expired"
+    TERMINATED = "terminated"
 
 
 class AssetType(StrEnum):

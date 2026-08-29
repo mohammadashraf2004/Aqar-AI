@@ -2,15 +2,21 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
 from api.dependencies.auth import DbSession
 from core.config import get_settings
 from core.enums import PropertyType, UnitStatus
+from core.ratelimit import rate_limit
 from schemas.search import UnitSearchRequest, UnitSearchResponse, UnitSort
 from services.property.service import PropertySearchService
 
-router = APIRouter(tags=["search"])
+router = APIRouter(
+    tags=["search"],
+    # Search runs geospatial and full-text queries; it is the cheapest way to
+    # make the database work hard, so it gets its own tier (§21, §69).
+    dependencies=[Depends(rate_limit("search", "RATE_LIMIT_SEARCH"))],
+)
 
 
 @router.post("/units/search", response_model=UnitSearchResponse)

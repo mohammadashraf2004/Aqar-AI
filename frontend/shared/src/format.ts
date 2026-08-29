@@ -59,10 +59,29 @@ export function matchPercent(score: number): number {
   return Math.round(Math.min(1, Math.max(0, score)) * 100);
 }
 
-const REL = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+// Hermes ships Intl.NumberFormat/DateTimeFormat but NOT Intl.RelativeTimeFormat.
+// Constructing it at module scope threw `Cannot read property 'prototype' of
+// undefined` while @re/shared was still loading, which took down every screen
+// that imports from it — a blank app on device with no useful error. Build it
+// lazily, and degrade to plain English where the runtime lacks it.
+let rel: Intl.RelativeTimeFormat | null | undefined;
+function relFormatter(): Intl.RelativeTimeFormat | null {
+  if (rel === undefined) {
+    rel =
+      typeof Intl !== "undefined" && typeof Intl.RelativeTimeFormat === "function"
+        ? new Intl.RelativeTimeFormat("en", { numeric: "auto" })
+        : null;
+  }
+  return rel;
+}
+
 export function relativeDays(iso: string | null | undefined): string {
   if (!iso) return "never";
-  const days = Math.round((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return "never";
+  const days = Math.round((Date.now() - then) / 86_400_000);
   if (days <= 0) return "today";
-  return REL.format(-days, "day");
+  const f = relFormatter();
+  if (f) return f.format(-days, "day");
+  return days === 1 ? "yesterday" : `${days} days ago`;
 }

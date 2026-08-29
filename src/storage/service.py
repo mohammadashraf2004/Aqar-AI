@@ -10,6 +10,7 @@ import uuid
 from pathlib import Path
 
 from core.config import get_settings
+from core.files import resolve_within, validate_storage_key
 from core.logging import get_logger
 
 log = get_logger("storage")
@@ -35,6 +36,13 @@ class StorageService:
             try:
                 self._s3.head_bucket(Bucket=self.bucket)
             except Exception:  # noqa: BLE001
+                # Auto-create is a local/MinIO convenience. In production the
+                # bucket is provisioned by infrastructure with its public-access
+                # block already set, and the app's IAM role has no CreateBucket
+                # permission (§39, §98).
+                if get_settings().is_prod:
+                    log.error("storage.bucket_missing", bucket=self.bucket)
+                    raise
                 try:
                     self._s3.create_bucket(Bucket=self.bucket)
                 except Exception as exc:  # noqa: BLE001
@@ -60,36 +68,61 @@ class StorageService:
 
     # ── operations ──────────────────────────────────────────────
     def put_bytes(self, key: str, data: bytes, content_type: str | None = None) -> str:
+        key = validate_storage_key(key)
         content_type = content_type or mimetypes.guess_type(key)[0] or "application/octet-stream"
         if self._s3:
-            self._s3.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType=content_type)
+            self._s3.put_object(
+                Bucket=self.bucket,
+                Key=key,
+                Body=data,
+                ContentType=content_type,
+                # Buckets are private (§39); server-side encryption at rest (§55).
+                ServerSideEncryption="AES256",
+            )
         else:
-            path = self._root / key
+            path = resolve_within(self._root, key)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
         return key
 
     def get_bytes(self, key: str) -> bytes:
+        key = validate_storage_key(key)
         if self._s3:
             return self._s3.get_object(Bucket=self.bucket, Key=key)["Body"].read()
-        return (self._root / key).read_bytes()
+        return resolve_within(self._root, key).read_bytes()
 
     def exists(self, key: str) -> bool:
+        try:
+            key = validate_storage_key(key)
+        except Exception:  # noqa: BLE001
+            return False
         if self._s3:
             try:
                 self._s3.head_object(Bucket=self.bucket, Key=key)
                 return True
             except Exception:  # noqa: BLE001
                 return False
-        return (self._root / key).exists()
+        try:
+            return resolve_within(self._root, key).exists()
+        except Exception:  # noqa: BLE001
+            return False
 
     def delete(self, key: str) -> None:
+        key = validate_storage_key(key)
         if self._s3:
             self._s3.delete_object(Bucket=self.bucket, Key=key)
         else:
-            (self._root / key).unlink(missing_ok=True)
+            resolve_within(self._root, key).unlink(missing_ok=True)
 
     def presigned_put_url(self, key: str, content_type: str) -> str:
+        """Short-lived, single-object, single-method upload URL (§39–40).
+
+        The content type is bound into the signature, so the URL cannot be
+        reused to upload something else. Expiry comes from
+        ``S3_PRESIGN_EXPIRE_SECONDS`` — permanent links to private objects are
+        never issued.
+        """
+        key = validate_storage_key(key)
         if self._s3:
             return self._s3.generate_presigned_url(
                 "put_object",
@@ -100,6 +133,13 @@ class StorageService:
         return f"/api/v1/_local-storage/{key}"
 
     def public_url(self, key: str) -> str:
+        """Read URL for an object.
+
+        With ``S3_PUBLIC_BASE_URL`` set this returns a CDN path, which is only
+        appropriate for content meant to be public. Otherwise it is a
+        short-lived presigned GET — the bucket itself stays private (§39–40).
+        """
+        key = validate_storage_key(key)
         if self.public_base:
             return f"{self.public_base.rstrip('/')}/{key}"
         if self._s3:

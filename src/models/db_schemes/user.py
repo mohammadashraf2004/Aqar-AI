@@ -1,8 +1,17 @@
 from __future__ import annotations
 
+import datetime as _dt
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, Boolean, ForeignKey, String, UniqueConstraint
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -30,6 +39,27 @@ class User(Base, PKMixin, TimestampMixin):
     # Platform-level role. Developer scoping is via DeveloperMember rows.
     role: Mapped[UserRole] = mapped_column(
         pg_enum(UserRole, "user_role"), default=UserRole.USER, nullable=False
+    )
+
+    # Bumped by "log out everywhere" and by any password change; every access
+    # and refresh token carries the value it was minted with, so stale tokens
+    # stop validating immediately (security spec §9).
+    token_version: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False
+    )
+
+    # TOTP second factor (§11). ``mfa_secret`` is the base32 shared secret and
+    # is never returned by any response schema.
+    mfa_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false", nullable=False
+    )
+    mfa_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+    # Password reset (§8). Only the hash of the emailed token is stored, so a
+    # database read cannot be replayed into an account takeover.
+    password_reset_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    password_reset_expires_at: Mapped[_dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
 
     # Lightweight preference profile (report §38). Not PII beyond what the user gives.

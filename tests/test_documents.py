@@ -76,7 +76,13 @@ async def test_ingest_indexes_and_is_searchable(api_kb, developer_ctx_kb):
                 distance_method="cosine", index_threshold=10_000,
             ),
         )
-        res = await svc.retrieve(kb.id, "swimming pool lagoon gym")
+        from schemas.knowledge import RetrievalScope
+
+        # A brochure defaults to PUBLIC visibility, so the anonymous scope
+        # reaches it — that is what makes it usable from /chat (§28).
+        res = await svc.retrieve(
+            kb.id, "swimming pool lagoon gym", scope=RetrievalScope.public()
+        )
         assert res.has_support
         assert any("pool" in c.text.lower() for c in res.chunks)
         assert res.chunks[0].citation.document_title == "Taj City Brochure"

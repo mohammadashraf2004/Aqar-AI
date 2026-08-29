@@ -29,11 +29,15 @@ export default function LoginPage() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
-      {/* Brand panel — hidden on small screens where it would just cost height */}
-      <div className="relative hidden overflow-hidden bg-ink-900 p-12 lg:flex lg:flex-col lg:justify-between">
+      {/* Brand panel — hidden on small screens where it would just cost height.
+          Same `brandDeep` ramp as the sidebar and the mobile home masthead, so
+          signing in and opening the app land you on one surface. The violet
+          glow is the only other hue: it means AI here exactly as it does in the
+          app's Assistant tab. */}
+      <div className="relative hidden overflow-hidden bg-brand-deep p-12 lg:flex lg:flex-col lg:justify-between">
         <div
           aria-hidden
-          className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-brand-600/25 blur-3xl"
+          className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-brand-400/25 blur-3xl"
         />
         <div
           aria-hidden
@@ -41,7 +45,7 @@ export default function LoginPage() {
         />
 
         <div className="relative flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-sm bg-brand-600">
+          <span className="flex h-9 w-9 items-center justify-center rounded-md bg-white/12 ring-1 ring-inset ring-white/15">
             <Building2 className="h-5 w-5 text-white" strokeWidth={2} aria-hidden />
           </span>
           <span className="font-bold text-white">Aqar AI</span>
@@ -51,13 +55,13 @@ export default function LoginPage() {
           <h2 className="text-3xl font-bold leading-tight tracking-tight text-white">
             Your inventory, in front of buyers who are ready.
           </h2>
-          <p className="mt-4 text-sm leading-relaxed text-ink-300">
+          <p className="mt-4 text-sm leading-relaxed text-brand-100">
             Upload projects, units, documents and 3D models. Our AI assistant matches them to real
             buyer requirements and sends you qualified leads.
           </p>
         </div>
 
-        <p className="relative text-xs text-ink-400">Egyptian real estate · AI powered</p>
+        <p className="relative text-xs text-brand-200">Egyptian real estate · AI powered</p>
       </div>
 
       {/* Form */}

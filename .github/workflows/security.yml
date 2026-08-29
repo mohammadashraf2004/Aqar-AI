@@ -1,0 +1,157 @@
+# Security checks on every pull request (security spec §61, §95–96).
+#
+# Split from `ci.yml` so a scanner outage cannot block the functional pipeline,
+# and so each job's findings are readable on their own. The gating rule is
+# "fail on high severity": low-severity advisories are reported and triaged,
+# not treated as a merge blocker, because a pipeline that cries wolf gets
+# ignored — and an ignored pipeline is worse than none.
+
+name: Security
+
+on:
+  push:
+    branches: [master, main, develop, "feat/**"]
+  pull_request:
+  schedule:
+    # Advisories land after a PR merges, so re-scan the default branch weekly.
+    - cron: "0 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  # ── §96: a committed secret is a compromised secret ──────────────
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: a key deleted in a later commit is still in the pack,
+          # and still compromised.
+          fetch-depth: 0
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+
+  # ── §61: dependency vulnerabilities ──────────────────────────────
+  python-dependencies:
+    name: pip-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+      - run: pip install pip-audit==2.7.3
+      - name: Audit runtime dependencies
+        run: pip-audit --requirement src/requirements.txt --strict --progress-spinner off
+
+  node-dependencies:
+    name: npm audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Audit
+        working-directory: frontend
+        # Expo's peer graph needs --legacy-peer-deps to resolve at all; the
+        # audit itself is unaffected by it.
+        run: |
+          npm install --legacy-peer-deps --package-lock-only
+          npm audit --audit-level=high
+
+  # ── §95: static analysis of our own code ─────────────────────────
+  static-analysis:
+    name: Bandit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+      - run: pip install bandit==1.8.0
+      - name: Scan application code
+        # Tests deliberately construct hostile input (traversal strings, fake
+        # keys), so they are excluded; the legacy tutorial tree is excluded for
+        # the same reason it is excluded from ruff.
+        run: |
+          bandit -r src \
+            --exclude src/alembic,src/controllers,src/routes,src/stores,src/utils,src/helpers \
+            --severity-level medium \
+            --confidence-level medium
+
+  # ── §62: container image scanning ────────────────────────────────
+  container-scan:
+    name: Trivy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build application image
+        run: docker build -t realestate-api:ci -f docker/minirag/Dockerfile .
+      - name: Scan image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: realestate-api:ci
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+          vuln-type: os,library
+      - name: Scan IaC and Dockerfile
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          scan-ref: docker
+          format: table
+          exit-code: "1"
+          severity: HIGH,CRITICAL
+
+  # ── §89–94: the security test suites ─────────────────────────────
+  security-tests:
+    name: Security tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      POSTGRES_USERNAME: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_MAIN_DATABASE: realestate
+      JWT_SECRET: ci-secret-that-is-long-enough-for-the-check
+      GENERATION_BACKEND: OPENAI
+      EMBEDDING_BACKEND: COHERE
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Postgres image (pgvector + PostGIS)
+        run: docker build -t realestate-postgres:17 -f docker/postgres/Dockerfile .
+      - name: Start Postgres
+        run: |
+          docker run -d --name pg \
+            -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=realestate \
+            -p 5432:5432 realestate-postgres:17
+          for i in $(seq 1 30); do
+            docker exec pg pg_isready -U postgres && break
+            sleep 2
+          done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: Migrate
+        working-directory: src
+        run: alembic upgrade head
+      - name: Run the security suites
+        run: pytest tests/test_security_*.py -q

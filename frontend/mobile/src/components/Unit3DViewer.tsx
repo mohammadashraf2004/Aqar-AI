@@ -1,5 +1,7 @@
 import { GLView, type ExpoWebGLRenderingContext } from "expo-gl";
-import * as FileSystem from "expo-file-system";
+// SDK 54 moved the file API to a File/Directory class API; the download-to-cache
+// dance below is still the legacy one, which now lives behind /legacy.
+import * as FileSystem from "expo-file-system/legacy";
 import { Renderer } from "expo-three";
 import { useRef, useState } from "react";
 import { View } from "react-native";

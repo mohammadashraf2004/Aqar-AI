@@ -1,8 +1,10 @@
-import { router } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
+import { router, useFocusEffect } from "expo-router";
+import { setStatusBarStyle } from "expo-status-bar";
 import { ArrowRight, Mic, Search, Sparkles } from "lucide-react-native";
-import { useMemo } from "react";
-import { FlatList, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useCallback, useMemo } from "react";
+import { FlatList, ScrollView, Text as RNText, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { POPULAR_SEARCHES, colors } from "@re/shared";
 
@@ -14,8 +16,15 @@ import {
   type CardData,
 } from "../../src/components/property";
 import { EmptyState, ErrorState } from "../../src/components/states";
-import { Button, Chip, Display, Muted, Skeleton, Text } from "../../src/components/ui";
+import {
+  Button,
+  Chip,
+  GradientPanel,
+  Skeleton,
+  Text,
+} from "../../src/components/ui";
 import { elevation } from "../../src/lib/platform";
+import { MASTHEAD_RADIUS, gradient } from "../../src/lib/theme";
 import { useUnitSearch } from "../../src/hooks/queries";
 
 function greeting(): string {
@@ -23,6 +32,40 @@ function greeting(): string {
   if (h < 12) return "Good morning";
   if (h < 18) return "Good afternoon";
   return "Good evening";
+}
+
+/**
+ * Home opens on colour, every other tab opens on white.
+ *
+ * The masthead runs under the status bar and the search field straddles its
+ * lower edge, so the first thing on screen is the brand and the one action
+ * that starts everything. It is the only full-bleed gradient in the app —
+ * that is what makes arriving here feel like arriving somewhere.
+ */
+function Masthead() {
+  const insets = useSafeAreaInsets();
+  return (
+    <LinearGradient
+      colors={gradient.brandDeep}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={{
+        paddingTop: insets.top + 12,
+        paddingBottom: 42,
+        paddingHorizontal: 20,
+        borderBottomLeftRadius: MASTHEAD_RADIUS,
+        borderBottomRightRadius: MASTHEAD_RADIUS,
+      }}
+    >
+      <RNText className="font-sans text-sm text-brand-200">{greeting()}</RNText>
+      <RNText className="mt-1 font-bold text-4xl tracking-tight text-white">
+        Find your next home
+      </RNText>
+      <RNText className="mt-2 font-sans text-sm leading-5 text-brand-100">
+        Live inventory from Egyptian developers, priced in EGP.
+      </RNText>
+    </LinearGradient>
+  );
 }
 
 /** Section title + optional trailing link, sitting outside the rail's inset. */
@@ -98,29 +141,35 @@ export default function HomeScreen() {
   const recommended = useUnitSearch(useMemo(() => ({ sort: "newest", limit: 8 }), []));
   const with3d = useUnitSearch(useMemo(() => ({ has_3d: true, limit: 8 }), []));
 
+  // Only this screen puts content under the status bar, so only this screen
+  // flips the glyphs to light — and it has to flip them back on the way out.
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle("light");
+      return () => setStatusBarStyle("dark");
+    }, []),
+  );
+
   const recItems = (recommended.data?.items ?? []).map(toCardData);
   const threeDItems = (with3d.data?.items ?? []).map(toCardData);
   const refreshing = recommended.isRefetching || with3d.isRefetching;
 
   return (
-    <SafeAreaView edges={["top"]} className="flex-1 bg-surface-50">
+    <View className="flex-1 bg-surface-50">
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 32 }}
+        contentContainerStyle={{ paddingBottom: 28 }}
         refreshControl={refreshControl(refreshing, () => {
           void recommended.refetch();
           void with3d.refetch();
         })}
       >
-        {/* Greeting */}
-        <View className="px-5 pb-4 pt-2">
-          <Muted>{greeting()}</Muted>
-          <Display className="mt-1">Find your next home</Display>
-        </View>
+        <Masthead />
 
-        {/* Tap-to-search field. A real input here would summon the keyboard on
-            a screen the user is only browsing — this hands off to Explore. */}
-        <View className="px-5">
+        {/* Tap-to-search field, straddling the masthead edge. A real input here
+            would summon the keyboard on a screen the user is only browsing —
+            this hands off to Explore instead. */}
+        <View className="px-5" style={{ marginTop: -26 }}>
           <Touchable
             onPress={() => router.push("/explore")}
             feedback="tap"
@@ -129,66 +178,55 @@ export default function HomeScreen() {
               flexDirection: "row",
               alignItems: "center",
               gap: 10,
-              height: 50,
-              paddingHorizontal: 16,
+              height: 52,
+              paddingHorizontal: 18,
               borderRadius: 999,
               backgroundColor: colors.surface[0],
-              borderWidth: 1,
-              borderColor: colors.surface[200],
-              ...elevation(1),
+              ...elevation(2),
             }}
           >
-            <Search size={19} color={colors.ink[400]} strokeWidth={2} />
+            <Search size={19} color={colors.brand[600]} strokeWidth={2.25} />
             <Text className="text-base text-ink-400">Area, project or unit…</Text>
           </Touchable>
         </View>
 
-        {/* AI hero */}
-        <View className="px-5 pt-5">
-          <View
-            className="overflow-hidden rounded-xl bg-ink-900 p-5"
-            style={{
-              shadowColor: colors.ai[600],
-              shadowOpacity: 0.3,
-              shadowRadius: 28,
-              shadowOffset: { width: 0, height: 12 },
-              elevation: 8,
-            }}
-          >
+        {/* AI pitch. Kept dark rather than violet: the masthead above is
+            already saturated, and a second gradient block would fight it.
+            Violet stays on the badge and the voice button, where it means
+            something. */}
+        <View className="px-5 pt-6">
+          <GradientPanel ramp="ink" className="p-5">
             <View
               pointerEvents="none"
-              className="absolute -right-12 -top-14 h-40 w-40 rounded-pill bg-ai-600/20"
-              style={{ zIndex: 0 }}
+              className="absolute -right-12 -top-14 h-40 w-40 rounded-pill bg-ai-600/25"
             />
-            <View style={{ zIndex: 1 }}>
-              <View className="flex-row items-center gap-2">
-                <View className="h-9 w-9 items-center justify-center rounded-pill bg-ai-600">
-                  <Sparkles size={17} color="#FFFFFF" strokeWidth={2.25} />
-                </View>
-                <Text className="font-semibold text-lg text-white">AI Property Assistant</Text>
+            <View className="flex-row items-center gap-2">
+              <View className="h-9 w-9 items-center justify-center rounded-pill bg-ai-600">
+                <Sparkles size={17} color="#FFFFFF" strokeWidth={2.25} />
               </View>
-              <Text className="mt-3 text-sm leading-6 text-surface-200">
-                Describe what you need in Arabic or English — budget, area, bedrooms — and
-                I&apos;ll search real developer inventory for you.
-              </Text>
-              <View className="mt-5 flex-row gap-2.5">
-                <Button
-                  label="Start voice"
-                  variant="ai"
-                  icon={Mic}
-                  className="flex-1"
-                  haptic="press"
-                  onPress={() => router.push("/voice")}
-                />
-                <Button
-                  label="Type instead"
-                  variant="onDark"
-                  className="flex-1"
-                  onPress={() => router.push("/ai")}
-                />
-              </View>
+              <Text className="font-semibold text-lg text-white">AI Property Assistant</Text>
             </View>
-          </View>
+            <Text className="mt-3 text-sm leading-6 text-surface-200">
+              Describe what you need in Arabic or English — budget, area, bedrooms — and
+              I&apos;ll search real developer inventory for you.
+            </Text>
+            <View className="mt-5 flex-row gap-2.5">
+              <Button
+                label="Start voice"
+                variant="ai"
+                icon={Mic}
+                className="flex-1"
+                haptic="press"
+                onPress={() => router.push("/voice")}
+              />
+              <Button
+                label="Type instead"
+                variant="onDark"
+                className="flex-1"
+                onPress={() => router.push("/ai")}
+              />
+            </View>
+          </GradientPanel>
         </View>
 
         {/* Popular searches — horizontal so it never eats vertical space */}
@@ -197,7 +235,7 @@ export default function HomeScreen() {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}
+            contentContainerStyle={{ paddingHorizontal: 20, gap: 8, paddingVertical: 2 }}
           >
             {POPULAR_SEARCHES.map((s) => (
               <Chip
@@ -255,6 +293,6 @@ export default function HomeScreen() {
           </View>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }

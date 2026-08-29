@@ -39,8 +39,9 @@ done, needs a frontend and/or a live API key to exercise end-to-end.
 | 32 | Gemini API key never exposed to frontend | ✅ | `SecretStr`; `test_voice.py::test_config_never_leaks_key` + token-response scan |
 | 33 | Voice interruptions work | 🟡 | frontend responsibility (`docs/VOICE.md` §4) |
 | 34 | Voice reconnection / session resumption | 🟡 | `session_resumption` in config + `POST /voice/resumption`; reconnect is frontend |
-| 35 | Tests cover core business logic | ✅ | 151 tests: finance, recommendation, search, RAG, routing, leads, ingestion, voice bridge |
+| 35 | Tests cover core business logic | ✅ | 306 tests: finance, recommendation, search, RAG, routing, leads, ingestion, voice bridge, and seven security suites |
 | 36 | Logging / observability implemented | ✅ | structlog + request middleware + Prometheus domain metrics + optional LangSmith |
+| 37 | Security spec implemented (application layer) | ✅ | `docs/security.md`; `SECURITY_SPEC.md` §111 checklist; `tests/test_security_*.py` |
 
 ## Not in scope of this repo
 

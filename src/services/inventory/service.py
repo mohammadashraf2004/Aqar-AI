@@ -55,11 +55,17 @@ class InventoryService:
 
     # ── ownership ────────────────────────────────────────────────
     async def _owned_project(self, developer_id: int, project_id: int) -> Project:
+        """Resolve a project this developer owns, or 404.
+
+        A project that exists under a *different* developer answers exactly as
+        one that does not exist. Distinguishing the two would let any developer
+        walk the id space and learn how many projects their competitors have,
+        which is the enumeration problem §14 is about — the resource is simply
+        not there as far as this tenant is concerned.
+        """
         project = await self.projects.get(project_id)
-        if project is None:
+        if project is None or project.developer_id != developer_id:
             raise InventoryError("project not found", status_code=404)
-        if project.developer_id != developer_id:
-            raise InventoryError("project belongs to another developer", status_code=403)
         return project
 
     # ── projects ─────────────────────────────────────────────────

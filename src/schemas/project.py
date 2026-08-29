@@ -3,14 +3,14 @@ from __future__ import annotations
 import datetime as _dt
 from decimal import Decimal
 
-from pydantic import BaseModel, Field, computed_field
+from pydantic import Field, computed_field
 
 from core.enums import PhaseStatus, ProjectStatus, PropertyType
 from core.money import piastres_to_egp
-from schemas.common import ORMModel
+from schemas.common import ORMModel, StrictModel
 
 
-class PhaseCreate(BaseModel):
+class PhaseCreate(StrictModel):
     name: str = Field(min_length=1, max_length=160)
     description: str | None = None
     status: PhaseStatus = PhaseStatus.PLANNING
@@ -26,7 +26,7 @@ class PhaseOut(ORMModel):
     delivery_date: _dt.date | None
 
 
-class ProjectCreate(BaseModel):
+class ProjectCreate(StrictModel):
     name: str = Field(min_length=2, max_length=255)
     description: str | None = None
     city: str | None = Field(default=None, max_length=120)
@@ -41,7 +41,7 @@ class ProjectCreate(BaseModel):
     amenities: list[str] = Field(default_factory=list)
 
 
-class ProjectUpdate(BaseModel):
+class ProjectUpdate(StrictModel):
     name: str | None = Field(default=None, min_length=2, max_length=255)
     description: str | None = None
     city: str | None = None

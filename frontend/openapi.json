@@ -326,6 +326,7 @@
           "health"
         ],
         "summary": "Healthz",
+        "description": "Liveness. Deliberately says nothing about the deployment.",
         "operationId": "healthz_api_v1_healthz_get",
         "responses": {
           "200": {
@@ -348,6 +349,7 @@
           "health"
         ],
         "summary": "Readyz",
+        "description": "Readiness. A failed database check surfaces as a 500 from the handler,\nwhich is all a load balancer needs to know.",
         "operationId": "readyz_api_v1_readyz_get",
         "responses": {
           "200": {
@@ -362,6 +364,34 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/internal/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Internal Health",
+        "description": "Operator view. Platform admins only, and still no secrets (\u00a7105).",
+        "operationId": "internal_health_api_v1_internal_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Internal Health Api V1 Internal Health Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
       }
     },
     "/api/v1/auth/register": {
@@ -411,7 +441,7 @@
           "auth"
         ],
         "summary": "Login",
-        "description": "OAuth2 password flow: ``username`` field carries the email.",
+        "description": "OAuth2 password flow: ``username`` field carries the email.\n\nThe form flow has nowhere to put a TOTP code, so an MFA-enrolled account\nmust use ``/auth/login/json``. The 401 payload says so explicitly.",
         "operationId": "login_api_v1_auth_login_post",
         "requestBody": {
           "content": {
@@ -529,6 +559,73 @@
         }
       }
     },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Logout",
+        "description": "Revoke the presented access token (and refresh token, if supplied).",
+        "operationId": "logout_api_v1_auth_logout_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RefreshRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/logout-all": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Logout All",
+        "description": "Invalidate every token issued to this account (\u00a79).",
+        "operationId": "logout_all_api_v1_auth_logout_all_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/me": {
       "get": {
         "tags": [
@@ -543,6 +640,227 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/password/reset-request": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Request Password Reset",
+        "description": "Always reports acceptance \u2014 a different answer for unknown addresses\nwould turn this endpoint into an account-enumeration oracle.",
+        "operationId": "request_password_reset_api_v1_auth_password_reset_request_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Request Password Reset Api V1 Auth Password Reset Request Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password/reset": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Confirm Password Reset",
+        "operationId": "confirm_password_reset_api_v1_auth_password_reset_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password/change": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Change Password",
+        "operationId": "change_password_api_v1_auth_password_change_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/mfa/setup": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Mfa Setup",
+        "description": "Start TOTP enrolment. The secret is shown once, here, and never again.",
+        "operationId": "mfa_setup_api_v1_auth_mfa_setup_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MfaSetupResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/mfa/activate": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Mfa Activate",
+        "operationId": "mfa_activate_api_v1_auth_mfa_activate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaActivateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/mfa/disable": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Mfa Disable",
+        "operationId": "mfa_disable_api_v1_auth_mfa_disable_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaActivateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -607,6 +925,7 @@
           "admin"
         ],
         "summary": "Add Member",
+        "description": "Grant a user access to a developer's tenant.\n\nA permission change is exactly the kind of action that has to be\nreconstructable months later, so it is audited with actor, target and the\nrole granted (\u00a757).",
         "operationId": "add_member_api_v1_admin_developers__developer_id__members_post",
         "security": [
           {
@@ -1047,6 +1366,7 @@
           "developer"
         ],
         "summary": "Update Unit",
+        "description": "Price and availability changes are audited \u2014 the database is the sole\nauthority for both, so every change to them needs an owner (\u00a757, \u00a773).",
         "operationId": "update_unit_api_v1_developer__developer_id__projects__project_id__units__unit_id__patch",
         "security": [
           {
@@ -1120,6 +1440,7 @@
           "developer"
         ],
         "summary": "Delete Unit",
+        "description": "Destructive: developer admins (and platform admins) only (\u00a712, \u00a724).",
         "operationId": "delete_unit_api_v1_developer__developer_id__projects__project_id__units__unit_id__delete",
         "security": [
           {
@@ -1244,6 +1565,7 @@
           "developer"
         ],
         "summary": "Import Inventory",
+        "description": "Bulk inventory import (\u00a772, \u00a784).\n\nSize, row, column and time limits live in the importer; a dry run writes\nnothing, and a committed run is one transaction that rolls back whole.",
         "operationId": "import_inventory_api_v1_developer__developer_id__projects__project_id__inventory_import_post",
         "security": [
           {
@@ -1322,6 +1644,7 @@
           "developer"
         ],
         "summary": "Upload Document",
+        "description": "Ingest a document into the project knowledge base.\n\n``visibility`` decides who the resulting chunks may be retrieved for\n(\u00a728). Left unset it is derived from ``document_type`` \u2014 brochures and FAQs\npublic, price lists tenant-only, contracts private \u2014 so a developer has to\nopt *in* to exposing something sensitive rather than opt out.",
         "operationId": "upload_document_api_v1_developer__developer_id__projects__project_id__documents_post",
         "security": [
           {
@@ -1798,6 +2121,7 @@
           "developer"
         ],
         "summary": "Developer Lead Detail",
+        "description": "Leads carry a buyer's contact details, so *reads* are audited too (\u00a781).",
         "operationId": "developer_lead_detail_api_v1_developer__developer_id__leads__lead_id__get",
         "security": [
           {
@@ -3192,6 +3516,7 @@
           "me"
         ],
         "summary": "Merge Preferences",
+        "description": "Partial preference update.\n\nThe body is a free-form dict only so a caller can send a subset. It is\nmerged and then re-validated through ``UserPreferences``, which rejects\nunknown keys \u2014 so nothing outside the declared shape can reach the JSONB\ncolumn (\u00a716\u201317). The key count is bounded first, since validation of an\nenormous object is itself the cost.",
         "operationId": "merge_preferences_api_v1_me_preferences_patch",
         "requestBody": {
           "content": {
@@ -3338,7 +3663,7 @@
           "voice"
         ],
         "summary": "Voice Token",
-        "description": "Authenticated. Mints a single-use, short-lived Gemini Live token.",
+        "description": "Authenticated. Mints a single-use, short-lived Gemini Live token.\n\nRate limited on top of the per-user concurrency and daily caps enforced in\nthe service, because each mint is a billable upstream session (\u00a77).",
         "operationId": "voice_token_api_v1_voice_token_post",
         "requestBody": {
           "content": {
@@ -3505,6 +3830,46 @@
         ]
       }
     },
+    "/api/v1/voice/end": {
+      "post": {
+        "tags": [
+          "voice"
+        ],
+        "summary": "Voice End",
+        "description": "Close a session and release its concurrency slot (\u00a77).\n\nClients should call this on hang-up. Sessions that never do are retired by\nthe duration cap on the next mint, so a missed call costs a slot for at\nmost ``VOICE_MAX_SESSION_SECONDS``.",
+        "operationId": "voice_end_api_v1_voice_end_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/developers/{developer_id}": {
       "get": {
         "tags": [
@@ -3595,6 +3960,7 @@
           "catalog"
         ],
         "summary": "List Project Units",
+        "description": "Public unit list for a project.\n\n``status=hidden`` is answered with an empty list rather than an error: the\npublic catalog has no hidden units, so there is nothing to report either\nway (\u00a713, \u00a766).",
         "operationId": "list_project_units_api_v1_projects__project_id__units_get",
         "parameters": [
           {
@@ -3678,6 +4044,7 @@
           "catalog"
         ],
         "summary": "Get Unit",
+        "description": "Public unit detail.\n\nA hidden unit answers 404, the same as one that does not exist \u2014 otherwise\nthe endpoint confirms which ids a developer has pulled from sale (\u00a714).",
         "operationId": "get_unit_api_v1_units__unit_id__get",
         "parameters": [
           {
@@ -3784,6 +4151,7 @@
             "default": "10"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "monthly_budget",
@@ -3965,7 +4333,8 @@
           "title": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 400
               },
               {
                 "type": "null"
@@ -3981,6 +4350,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Language"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visibility": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentVisibility"
               },
               {
                 "type": "null"
@@ -4019,7 +4398,9 @@
           "session_id": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9._-]+$"
               },
               {
                 "type": "null"
@@ -4040,6 +4421,7 @@
             "title": "Language"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "message"
@@ -4239,7 +4621,8 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 255
+                "maxLength": 255,
+                "pattern": "^[a-z0-9][a-z0-9\\-]*$"
               },
               {
                 "type": "null"
@@ -4250,7 +4633,8 @@
           "description": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 4000
               },
               {
                 "type": "null"
@@ -4287,6 +4671,7 @@
             "title": "Contact Information"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "name"
@@ -4415,6 +4800,9 @@
           "document_type": {
             "$ref": "#/components/schemas/DocumentType"
           },
+          "visibility": {
+            "$ref": "#/components/schemas/DocumentVisibility"
+          },
           "language": {
             "anyOf": [
               {
@@ -4490,6 +4878,7 @@
           "project_id",
           "title",
           "document_type",
+          "visibility",
           "language",
           "source_name",
           "object_key",
@@ -4526,6 +4915,39 @@
           "other"
         ],
         "title": "DocumentType"
+      },
+      "DocumentVisibility": {
+        "type": "string",
+        "enum": [
+          "public",
+          "tenant",
+          "private"
+        ],
+        "title": "DocumentVisibility",
+        "description": "Who a RAG document (and therefore its chunks) may be retrieved for.\n\nEnforced in the retrieval layer *before* results are returned \u2014 never by\nthe LLM (security spec \u00a728\u201329)."
+      },
+      "EndSessionRequest": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9._-]+$",
+            "title": "Session Id"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z_]+$",
+            "title": "Reason",
+            "default": "client"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "session_id"
+        ],
+        "title": "EndSessionRequest"
       },
       "Finishing": {
         "type": "string",
@@ -4871,8 +5293,10 @@
             ]
           }
         },
+        "additionalProperties": false,
         "type": "object",
-        "title": "KnowledgeFilters"
+        "title": "KnowledgeFilters",
+        "description": "Caller-supplied *narrowing* only.\n\nEvery field here can only make a retrieval more specific. Widening is\nimpossible by construction: the authorization boundary is\n:class:`RetrievalScope`, which is derived from the authenticated principal\nand intersected with these filters in the SQL (security spec \u00a728\u201329). A\nclient passing ``developer_id`` of somebody else's tenant narrows to the\nempty set \u2014 it does not reach their documents."
       },
       "KnowledgeRetrieval": {
         "properties": {
@@ -4940,6 +5364,7 @@
             "title": "Buying Timeline"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "title": "LeadCreate"
       },
@@ -5164,6 +5589,7 @@
             "title": "Notes"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "title": "LeadStatusUpdate"
       },
@@ -5176,9 +5602,24 @@
           },
           "password": {
             "type": "string",
+            "maxLength": 128,
             "title": "Password"
+          },
+          "mfa_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8,
+                "pattern": "^[0-9]{6,8}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mfa Code"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "email",
@@ -5198,6 +5639,7 @@
             "default": "developer_admin"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "email"
@@ -5221,6 +5663,52 @@
         ],
         "title": "MembershipOut"
       },
+      "MfaActivateRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 8,
+            "minLength": 6,
+            "pattern": "^[0-9]{6,8}$",
+            "title": "Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "MfaActivateRequest"
+      },
+      "MfaSetupResponse": {
+        "properties": {
+          "secret": {
+            "type": "string",
+            "title": "Secret"
+          },
+          "provisioning_uri": {
+            "type": "string",
+            "title": "Provisioning Uri"
+          },
+          "digits": {
+            "type": "integer",
+            "title": "Digits",
+            "default": 6
+          },
+          "period": {
+            "type": "integer",
+            "title": "Period",
+            "default": 30
+          }
+        },
+        "type": "object",
+        "required": [
+          "secret",
+          "provisioning_uri"
+        ],
+        "title": "MfaSetupResponse",
+        "description": "Returned once, at enrolment. The secret is never retrievable again."
+      },
       "ModelFormat": {
         "type": "string",
         "enum": [
@@ -5228,6 +5716,72 @@
           "gltf"
         ],
         "title": "ModelFormat"
+      },
+      "PasswordChangeRequest": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Current Password"
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 12,
+            "title": "New Password"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "PasswordChangeRequest"
+      },
+      "PasswordResetConfirm": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 16,
+            "title": "Token"
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 12,
+            "title": "New Password"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email",
+          "token",
+          "new_password"
+        ],
+        "title": "PasswordResetConfirm"
+      },
+      "PasswordResetRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "PasswordResetRequest"
       },
       "PaymentPlanCalcRequest": {
         "properties": {
@@ -5375,6 +5929,7 @@
             "title": "Custom Schedule"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "total_price",
@@ -5612,6 +6167,7 @@
             "title": "Custom Schedule"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "title": "PaymentPlanCreate"
       },
@@ -5799,6 +6355,7 @@
             "title": "Delivery Date"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "name"
@@ -6043,6 +6600,7 @@
             "title": "Amenities"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "name"
@@ -6435,6 +6993,7 @@
             "title": "Amenities"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "title": "ProjectUpdate"
       },
@@ -6514,6 +7073,7 @@
             "default": 10
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "preferences"
@@ -6553,9 +7113,11 @@
         "properties": {
           "refresh_token": {
             "type": "string",
+            "maxLength": 4096,
             "title": "Refresh Token"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "refresh_token"
@@ -6572,7 +7134,7 @@
           "password": {
             "type": "string",
             "maxLength": 128,
-            "minLength": 8,
+            "minLength": 12,
             "title": "Password"
           },
           "full_name": {
@@ -6604,6 +7166,7 @@
             "default": "ar"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "email",
@@ -6615,12 +7178,15 @@
         "properties": {
           "session_id": {
             "type": "string",
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9._-]+$",
             "title": "Session Id"
           },
           "handle": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 512
               },
               {
                 "type": "null"
@@ -6629,6 +7195,7 @@
             "title": "Handle"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "session_id"
@@ -6737,7 +7304,9 @@
           "session_id": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9._-]+$"
               },
               {
                 "type": "null"
@@ -6752,6 +7321,7 @@
             "default": "ar"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "title": "TokenRequest"
       },
@@ -6759,10 +7329,14 @@
         "properties": {
           "session_id": {
             "type": "string",
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9._-]+$",
             "title": "Session Id"
           },
           "name": {
             "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z_][a-z0-9_]*$",
             "title": "Name"
           },
           "args": {
@@ -6770,6 +7344,7 @@
             "title": "Args"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "session_id",
@@ -6781,6 +7356,8 @@
         "properties": {
           "session_id": {
             "type": "string",
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9._-]+$",
             "title": "Session Id"
           },
           "role": {
@@ -6795,6 +7372,7 @@
             "title": "Text"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "session_id",
@@ -6949,6 +7527,7 @@
             "title": "Phase Id"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "unit_number",
@@ -7826,6 +8405,7 @@
             "default": 0
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "title": "UnitSearchRequest"
       },
@@ -8034,6 +8614,7 @@
             "title": "Phase Id"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "title": "UnitUpdate"
       },
@@ -8156,6 +8737,11 @@
             "type": "boolean",
             "title": "Is Active"
           },
+          "mfa_enabled": {
+            "type": "boolean",
+            "title": "Mfa Enabled",
+            "default": false
+          },
           "memberships": {
             "items": {
               "$ref": "#/components/schemas/MembershipOut"
@@ -8175,7 +8761,8 @@
           "role",
           "is_active"
         ],
-        "title": "UserOut"
+        "title": "UserOut",
+        "description": "Explicit response shape \u2014 never the ORM row (\u00a766).\n\n``password_hash``, ``mfa_secret``, ``token_version`` and the reset-token\ncolumns exist on the model and deliberately do not appear here."
       },
       "UserPreferences-Input": {
         "properties": {
@@ -8528,6 +9115,7 @@
             "title": "Contact Phone"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "title": "ViewingCreate"
       },
@@ -8636,7 +9224,8 @@
           "floor_plan_url": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 2048
               },
               {
                 "type": "null"
@@ -8647,7 +9236,8 @@
           "thumbnail_url": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 2048
               },
               {
                 "type": "null"
@@ -8658,7 +9248,8 @@
           "virtual_tour_url": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 2048
               },
               {
                 "type": "null"
@@ -8667,8 +9258,10 @@
             "title": "Virtual Tour Url"
           }
         },
+        "additionalProperties": false,
         "type": "object",
-        "title": "VisualizationLinks"
+        "title": "VisualizationLinks",
+        "description": "Developer-supplied links stored against a unit.\n\nValidated at the schema boundary as well as in ``VisualizationService`` \u2014\na caller gets a clean 422 here, and the service check still stands for any\nother path into the same field (\u00a733, \u00a742)."
       },
       "VisualizationOut": {
         "properties": {

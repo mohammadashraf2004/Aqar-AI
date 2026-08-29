@@ -28,7 +28,7 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { colors, formatArea, formatDate, formatEgp, labelize } from "@re/shared";
+import { colors, formatArea, formatDate, formatEgp, labelize, radius } from "@re/shared";
 
 import { ListGroup, ListRow, Touchable } from "../../src/components/native";
 import { PaymentPlanCard } from "../../src/components/PaymentPlanCard";
@@ -40,6 +40,7 @@ import {
   Card,
   Display,
   Eyebrow,
+  GradientPanel,
   Muted,
   Skeleton,
   Stack,
@@ -285,7 +286,7 @@ export default function PropertyDetail() {
             <View>
               <Eyebrow className="mb-2.5">Visualization</Eyebrow>
               {viz?.has_3d && viz.model_url ? (
-                <Card className="gap-3 bg-ink-900" bordered={false} elevation="md">
+                <GradientPanel ramp="ink" radius={radius.lg} className="gap-3 p-4">
                   <View className="flex-row items-center gap-2">
                     <View className="h-9 w-9 items-center justify-center rounded-pill bg-ai-600">
                       <Box size={17} color="#FFFFFF" strokeWidth={2} />
@@ -301,7 +302,7 @@ export default function PropertyDetail() {
                     haptic="press"
                     onPress={() => setShow3d(true)}
                   />
-                </Card>
+                </GradientPanel>
               ) : (
                 <Card elevation="none">
                   <Muted>3D visualization unavailable for this unit.</Muted>
@@ -405,7 +406,7 @@ export default function PropertyDetail() {
         onRequestClose={() => setShow3d(false)}
         presentationStyle="fullScreen"
       >
-        <View className="flex-1 bg-[#0b0f19]">
+        <View className="flex-1 bg-ink-900">
           <SafeAreaView edges={["top"]} className="flex-row items-center justify-between px-5 py-2">
             <View>
               <Subheading className="text-white">{u.unit_number}</Subheading>

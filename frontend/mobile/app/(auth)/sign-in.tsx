@@ -1,16 +1,20 @@
 import { router } from "expo-router";
+import { AlertCircle, Building2, Lock, Mail } from "lucide-react-native";
 import { useState } from "react";
-import { TextInput, View } from "react-native";
+import { View } from "react-native";
 
-import { normalizeError } from "@re/shared";
+import { colors, normalizeError } from "@re/shared";
 
-import { Button, Card, Heading, Muted, Screen, Text } from "../../src/components/ui";
+import { Segmented } from "../../src/components/native";
+import { Button, Card, Field, Heading, Muted, Screen, Text } from "../../src/components/ui";
 import { api } from "../../src/lib/api";
 import { useAuth } from "../../src/lib/auth-store";
 
+type Mode = "in" | "up";
+
 export default function SignIn() {
   const { setSession, setUser } = useAuth();
-  const [mode, setMode] = useState<"in" | "up">("in");
+  const [mode, setMode] = useState<Mode>("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,42 +40,70 @@ export default function SignIn() {
 
   return (
     <Screen>
-      <Heading>{mode === "in" ? "Welcome back" : "Create your account"}</Heading>
-      <Muted className="mt-1">Sync preferences, save units, and request viewings.</Muted>
+      <View className="h-12 w-12 items-center justify-center rounded-md bg-brand-700">
+        <Building2 size={24} color="#FFFFFF" strokeWidth={2} />
+      </View>
+      <Heading className="mt-5">
+        {mode === "in" ? "Welcome back" : "Create your account"}
+      </Heading>
+      <Muted className="mt-1.5">
+        Sync preferences, save units, and request viewings.
+      </Muted>
 
-      <Card className="mt-6 gap-3">
-        <TextInput
+      {/* Two exclusive options, both visible: a segmented control rather than
+          a link buried under the form, where the second mode is easy to miss. */}
+      <View className="mt-6">
+        <Segmented<Mode>
+          value={mode}
+          onChange={(m) => {
+            setMode(m);
+            setError(null);
+          }}
+          options={[
+            { value: "in", label: "Sign in" },
+            { value: "up", label: "Create account" },
+          ]}
+        />
+      </View>
+
+      <Card className="mt-5 gap-4">
+        <Field
+          label="Email"
+          icon={Mail}
           value={email}
           onChangeText={setEmail}
-          placeholder="Email"
+          placeholder="you@example.com"
           autoCapitalize="none"
+          autoComplete="email"
           keyboardType="email-address"
-          className="rounded-lg bg-surface-100 px-4 py-3 text-ink-800"
         />
-        <TextInput
+        <Field
+          label="Password"
+          icon={Lock}
           value={password}
           onChangeText={setPassword}
-          placeholder="Password"
+          placeholder={mode === "in" ? "Your password" : "At least 8 characters"}
+          hint={mode === "up" ? "Use 8 characters or more." : undefined}
           secureTextEntry
-          className="rounded-lg bg-surface-100 px-4 py-3 text-ink-800"
+          autoComplete={mode === "in" ? "current-password" : "new-password"}
         />
-        {error && <Text className="text-sm text-danger">{error}</Text>}
+
+        {error && (
+          <View className="flex-row items-start gap-2 rounded-sm bg-danger-50 p-3">
+            <AlertCircle size={16} color={colors.danger[600]} strokeWidth={2} />
+            <Text className="flex-1 text-sm text-danger-700">{error}</Text>
+          </View>
+        )}
+
         <Button
           label={mode === "in" ? "Sign in" : "Create account"}
+          size="lg"
           loading={busy}
+          disabled={!email.trim() || !password}
+          haptic="press"
           onPress={submit}
         />
       </Card>
-
-      <View className="mt-4 flex-row justify-center">
-        <Muted>{mode === "in" ? "New here?" : "Already have an account?"} </Muted>
-        <Text
-          className="font-semibold text-brand-700"
-          onPress={() => setMode((m) => (m === "in" ? "up" : "in"))}
-        >
-          {mode === "in" ? "Create account" : "Sign in"}
-        </Text>
-      </View>
     </Screen>
   );
 }

@@ -5,7 +5,15 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.enums import AssetType, DocumentStatus, DocumentType, Language
+from core.config import get_settings
+from core.enums import (
+    AssetType,
+    DocumentStatus,
+    DocumentType,
+    DocumentVisibility,
+    Language,
+)
+from core.files import FileValidationError, file_extension, safe_filename, validate_upload
 from core.logging import get_logger
 from ingestion.documents.extract import extract_text
 from ingestion.documents.splitter import split_text
@@ -16,10 +24,23 @@ from repositories.knowledge_base_repository import (
     DocumentRepository,
     KnowledgeBaseRepository,
 )
+from schemas.document import default_visibility
 from services.knowledge.service import KnowledgeRetrievalService
 from storage.service import get_storage
 
 log = get_logger("ingest")
+
+# Content types accepted for RAG ingestion, mapped to their canonical
+# extension. Anything not on this list is refused outright — including every
+# archive format (§37) and macro-enabled spreadsheets (§84).
+XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+ALLOWED_DOCUMENT_TYPES: dict[str, str] = {
+    "text/plain": "txt",
+    "text/markdown": "md",
+    "text/csv": "csv",
+    "application/pdf": "pdf",
+    XLSX_CONTENT_TYPE: "xlsx",
+}
 
 
 class IngestError(Exception):
@@ -52,17 +73,36 @@ class DocumentIngestionService:
         content: bytes,
         filename: str,
         content_type: str | None = None,
+        visibility: DocumentVisibility | None = None,
         chunk_size: int = 800,
         overlap: int = 120,
     ) -> Document:
-        if not content:
-            raise IngestError("empty file", status_code=422)
+        # Untrusted upload: type, size, extension and magic bytes all checked
+        # before a byte is written or parsed (security spec §34–37).
+        filename = safe_filename(filename, fallback="document.txt")
+        title = (title or filename)[:400]
+        try:
+            check = validate_upload(
+                content,
+                filename=filename,
+                content_type=content_type,
+                allowed=ALLOWED_DOCUMENT_TYPES,
+                max_mb=get_settings().DOC_MAX_MB,
+                label="document",
+                # .xlsx is a zip container, so the archive guard is relaxed only
+                # for the spreadsheet type and nothing else.
+                allow_archive=(content_type or "").split(";")[0].strip().lower()
+                == XLSX_CONTENT_TYPE,
+            )
+        except FileValidationError as exc:
+            raise IngestError(str(exc), status_code=exc.status_code) from exc
 
         kb = await self.kbs.get_or_create(developer_id=developer_id, project_id=project_id)
 
-        ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "bin"
+        visibility = visibility or default_visibility(document_type)
+        ext = file_extension(filename) or check.extension
         key = self.storage.make_key("documents", developer_id, project_id, ext=ext)
-        self.storage.put_bytes(key, content, content_type)
+        self.storage.put_bytes(key, content, check.content_type)
 
         doc = Document(
             kb_id=kb.id,
@@ -70,6 +110,7 @@ class DocumentIngestionService:
             project_id=project_id,
             title=title,
             document_type=document_type,
+            visibility=visibility,
             language=language,
             object_key=key,
             source_name=filename,
@@ -96,6 +137,7 @@ class DocumentIngestionService:
                         "page": page_no,
                         "source_name": filename,
                         "document_type": document_type.value,
+                        "visibility": visibility.value,
                         "language": (language.value if language else None),
                         "developer_id": developer_id,
                         "project_id": project_id,

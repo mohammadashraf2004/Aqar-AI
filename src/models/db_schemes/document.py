@@ -6,7 +6,7 @@ from sqlalchemy import BigInteger, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from core.enums import DocumentStatus, DocumentType, Language
+from core.enums import DocumentStatus, DocumentType, DocumentVisibility, Language
 from database.base import Base, PKMixin, TimestampMixin
 from models.db_schemes.common import jsonb_dict, pg_enum
 
@@ -40,6 +40,16 @@ class Document(Base, PKMixin, TimestampMixin):
         pg_enum(DocumentType, "document_type"), default=DocumentType.OTHER, nullable=False, index=True
     )
     language: Mapped[Language | None] = mapped_column(pg_enum(Language, "language"), nullable=True)
+
+    # Retrieval scope. Set at upload time (defaulted per document_type) and
+    # enforced by the retrieval layer before any chunk reaches a model (§28).
+    visibility: Mapped[DocumentVisibility] = mapped_column(
+        pg_enum(DocumentVisibility, "document_visibility"),
+        default=DocumentVisibility.TENANT,
+        server_default=DocumentVisibility.TENANT.value,
+        nullable=False,
+        index=True,
+    )
 
     object_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
     source_name: Mapped[str | None] = mapped_column(String(400), nullable=True)

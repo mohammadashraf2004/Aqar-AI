@@ -68,15 +68,84 @@ class SheetParseError(Exception):
 
 
 def read_table(content: bytes, filename: str) -> pd.DataFrame:
-    name = (filename or "").lower()
+    """Parse an uploaded sheet under explicit resource limits (security spec §84).
+
+    Spreadsheets are untrusted input and a natural denial-of-service vector: a
+    small file can declare an enormous grid, and a legitimate-looking workbook
+    can be a zip bomb. So:
+
+    * size ceiling before parsing (``IMPORT_MAX_MB``);
+    * only ``.csv`` and ``.xlsx``. ``.xlsm``/``.xltm`` are refused outright —
+      openpyxl does not execute macros, but there is no reason to accept a
+      macro-bearing workbook, and ``.xls`` (the OLE2 format) is a different
+      parser surface we do not want;
+    * ``openpyxl`` in read-only mode with the shape checked before materialising
+      cells, so a sheet claiming a million rows is rejected rather than
+      allocated;
+    * row and column caps on the resulting frame.
+    """
+    from core.config import get_settings
+    from core.files import safe_filename
+
+    s = get_settings()
+    name = safe_filename(filename, fallback="upload.csv").lower()
+
+    if not content:
+        raise SheetParseError("file is empty")
+    if len(content) > s.IMPORT_MAX_MB * 1024 * 1024:
+        raise SheetParseError(f"file exceeds {s.IMPORT_MAX_MB} MB")
+    if name.endswith((".xlsm", ".xltm", ".xls", ".xlsb")):
+        raise SheetParseError(
+            "macro-enabled and legacy Excel formats are not accepted — save as .xlsx or .csv"
+        )
+
     try:
         if name.endswith(".csv"):
-            return pd.read_csv(io.BytesIO(content), dtype=str, keep_default_na=False)
-        if name.endswith((".xlsx", ".xls")):
-            return pd.read_excel(io.BytesIO(content), dtype=str, engine="openpyxl").fillna("")
+            df = pd.read_csv(
+                io.BytesIO(content),
+                dtype=str,
+                keep_default_na=False,
+                nrows=s.IMPORT_MAX_ROWS + 1,
+            )
+        elif name.endswith(".xlsx"):
+            _check_xlsx_shape(content, s.IMPORT_MAX_ROWS, s.IMPORT_MAX_COLUMNS)
+            df = pd.read_excel(io.BytesIO(content), dtype=str, engine="openpyxl").fillna("")
+        else:
+            raise SheetParseError("unsupported file type — use .csv or .xlsx")
+    except SheetParseError:
+        raise
     except Exception as exc:  # noqa: BLE001
-        raise SheetParseError(f"could not read spreadsheet: {exc}") from exc
-    raise SheetParseError("unsupported file type — use .csv or .xlsx")
+        # Never surface the parser's own message: it can contain file paths
+        # and library internals (§59).
+        raise SheetParseError("could not read spreadsheet — check the file format") from exc
+
+    if len(df.columns) > s.IMPORT_MAX_COLUMNS:
+        raise SheetParseError(f"sheet has more than {s.IMPORT_MAX_COLUMNS} columns")
+    if len(df) > s.IMPORT_MAX_ROWS:
+        raise SheetParseError(f"sheet has more than {s.IMPORT_MAX_ROWS} rows")
+    return df
+
+
+def _check_xlsx_shape(content: bytes, max_rows: int, max_cols: int) -> None:
+    """Read only the worksheet dimensions before letting pandas load cells."""
+    import openpyxl
+
+    try:
+        wb = openpyxl.load_workbook(
+            io.BytesIO(content), read_only=True, data_only=True, keep_links=False
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise SheetParseError("could not read spreadsheet — check the file format") from exc
+    try:
+        ws = wb.worksheets[0] if wb.worksheets else None
+        if ws is None:
+            raise SheetParseError("workbook has no sheets")
+        if (ws.max_row or 0) > max_rows:
+            raise SheetParseError(f"sheet has more than {max_rows} rows")
+        if (ws.max_column or 0) > max_cols:
+            raise SheetParseError(f"sheet has more than {max_cols} columns")
+    finally:
+        wb.close()
 
 
 def map_headers(columns: list[str]) -> tuple[dict[str, str], list[str]]:

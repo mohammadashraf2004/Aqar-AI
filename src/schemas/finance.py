@@ -7,9 +7,10 @@ from pydantic import BaseModel, Field, model_validator
 
 from core.enums import InstallmentFrequency
 from core.money import piastres_to_egp
+from schemas.common import StrictModel
 
 
-class PaymentPlanCalcRequest(BaseModel):
+class PaymentPlanCalcRequest(StrictModel):
     total_price: Decimal = Field(gt=0, description="unit price in EGP")
     down_payment_percentage: Decimal | None = Field(default=None, ge=0, le=100)
     down_payment: Decimal | None = Field(default=None, ge=0, description="EGP")
@@ -56,7 +57,7 @@ class PaymentPlanCalcResult(BaseModel):
     notes: list[str]
 
 
-class AffordabilityRequest(BaseModel):
+class AffordabilityRequest(StrictModel):
     monthly_budget: Decimal = Field(ge=0, description="EGP per month")
     down_payment_available: Decimal = Field(ge=0, description="EGP")
     installment_months: int = Field(gt=0, le=600)

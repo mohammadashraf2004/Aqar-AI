@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { BedDouble, Box, Check, Heart, MapPin, Ruler, Sparkles } from "lucide-react-native";
 import { type ReactNode } from "react";
@@ -18,6 +19,7 @@ import {
 import { api } from "../lib/api";
 import { qk } from "../hooks/queries";
 import { elevation } from "../lib/platform";
+import { photoScrim } from "../lib/theme";
 import { Touchable } from "./native";
 import { Badge, Text } from "./ui";
 
@@ -157,16 +159,23 @@ function Media({ data, height }: { data: CardData; height: number }) {
       <View className="absolute left-3 top-3 flex-row gap-1.5">
         {data.score != null && <MatchScore score={data.score} />}
         {data.has3d && (
-          <View className="flex-row items-center gap-1 self-start rounded-pill bg-ink-900/85 px-2.5 py-1">
+          <View className="flex-row items-center gap-1 self-start rounded-pill bg-accent-600 px-2.5 py-1">
             <Box size={11} color="#FFFFFF" strokeWidth={2.5} />
             <Text className="font-semibold text-xs text-white">3D</Text>
           </View>
         )}
       </View>
 
-      {/* Price plate reads over any photo without needing a scrim */}
-      <View className="absolute bottom-3 left-3 rounded-md bg-ink-900/85 px-3 py-1.5">
-        <Text className="font-bold text-base text-white">{formatEgp(data.pricePiastres)}</Text>
+      {/* A scrim rather than a plate behind the price: the number is the most
+          important thing on the card, and a dark chip around it makes it read
+          as a sticker on the photo instead of part of it. */}
+      <LinearGradient
+        colors={photoScrim}
+        pointerEvents="none"
+        style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "55%" }}
+      />
+      <View className="absolute bottom-3 left-3 right-3">
+        <Text className="font-bold text-xl text-white">{formatEgp(data.pricePiastres)}</Text>
       </View>
     </View>
   );

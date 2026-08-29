@@ -1,20 +1,25 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { type LucideIcon } from "lucide-react-native";
-import { type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text as RNText,
+  TextInput,
+  type TextInputProps,
   type TextProps,
   View,
   type ViewProps,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { colors, touch } from "@re/shared";
+import { colors, radius, touch } from "@re/shared";
 
 import { haptic as haptics } from "../lib/haptics";
 import { pressOpacity, ripple } from "../lib/platform";
+import { glow, gradient } from "../lib/theme";
 
 /* ── Screen ──────────────────────────────────────────────────────────────── */
 
@@ -80,6 +85,52 @@ export function Card({
   );
 }
 
+type Ramp = "brand" | "brandDeep" | "ai" | "ink" | "gold";
+
+const RAMP_TINT: Record<Ramp, string> = {
+  brand: colors.brand[700],
+  brandDeep: colors.brand[800],
+  ai: colors.ai[600],
+  ink: colors.ink[900],
+  gold: colors.gold[600],
+};
+
+/**
+ * A saturated panel — the counterweight to a screen full of white cards.
+ *
+ * Used sparingly: the AI pitch, a 3D callout. If everything is a GradientPanel
+ * then nothing is, so the rule is at most one per screenful.
+ */
+export function GradientPanel({
+  children,
+  ramp = "brand",
+  className,
+  radius: r = radius.xl,
+  style,
+}: {
+  children: ReactNode;
+  ramp?: Ramp;
+  className?: string;
+  radius?: number;
+  style?: ViewProps["style"];
+}) {
+  return (
+    // The outer view owns the glow: iOS clips a shadow on any view that also
+    // clips its children, and the gradient needs clipping to keep its corners.
+    <View style={[{ borderRadius: r, ...glow(RAMP_TINT[ramp], 2) }, style]}>
+      <View className={className} style={{ borderRadius: r, overflow: "hidden" }}>
+        <LinearGradient
+          colors={gradient[ramp]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        {children}
+      </View>
+    </View>
+  );
+}
+
 /* ── Typography ──────────────────────────────────────────────────────────── */
 
 export function Text({ className, ...rest }: TextProps & { className?: string }) {
@@ -137,14 +188,24 @@ export function Muted({
 type ButtonVariant = "primary" | "secondary" | "ghost" | "ai" | "danger" | "onDark";
 type ButtonSize = "sm" | "md" | "lg";
 
+/**
+ * Primary and AI actions are gradient-filled and cast a shadow tinted with
+ * their own hue, so the one action that matters on a screen reads as lit
+ * rather than as a coloured rectangle. Everything else stays flat — if the
+ * secondary button glowed too, neither would lead.
+ */
+const BUTTON_RAMP: Partial<Record<ButtonVariant, Ramp>> = {
+  primary: "brand",
+  ai: "ai",
+};
 const SURFACE: Record<ButtonVariant, string> = {
-  primary: "bg-brand-700",
-  secondary: "bg-surface-100 border border-surface-200",
+  primary: "",
+  secondary: "bg-surface-0 border border-surface-200",
   ghost: "bg-transparent",
-  ai: "bg-ai-600",
+  ai: "",
   danger: "bg-danger-600",
   // translucent fill for use on dark surfaces — label stays white for contrast
-  onDark: "bg-white/15 border border-white/20",
+  onDark: "bg-white/15 border border-white/25",
 };
 const LABEL: Record<ButtonVariant, string> = {
   primary: "text-white",
@@ -154,7 +215,7 @@ const LABEL: Record<ButtonVariant, string> = {
   danger: "text-white",
   onDark: "text-white",
 };
-const SPINNER: Record<ButtonVariant, string> = {
+const FG: Record<ButtonVariant, string> = {
   primary: "#FFFFFF",
   secondary: colors.ink[700],
   ghost: colors.brand[700],
@@ -194,39 +255,60 @@ export function Button({
 }) {
   const s = SIZING[size];
   const inert = disabled || loading;
+  const ramp = BUTTON_RAMP[variant];
+
   return (
-    <Pressable
-      onPress={
-        onPress &&
-        (() => {
-          if (feedback !== "none") haptics[feedback]();
-          onPress();
-        })
-      }
-      disabled={inert}
-      android_ripple={ripple("#FFFFFF")}
-      // Opacity-only press feedback — never shifts layout bounds (pro-rules).
-      style={({ pressed }) => ({
-        height: s.h,
-        paddingHorizontal: s.px,
-        opacity: inert ? 0.45 : pressOpacity(pressed, 0.82),
+    // Wrapper carries the glow, the Pressable clips the gradient. Merging the
+    // two loses the shadow on iOS, where clipping children clips the shadow.
+    <View
+      className={className}
+      style={{
         alignSelf: fullWidth ? "stretch" : "flex-start",
-        overflow: "hidden",
-      })}
-      className={`flex-row items-center justify-center gap-2 rounded-md ${SURFACE[variant]} ${className ?? ""}`}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: inert, busy: loading }}
+        borderRadius: radius.md,
+        ...(ramp && !inert ? glow(RAMP_TINT[ramp], 1) : {}),
+      }}
     >
-      {loading ? (
-        <ActivityIndicator size="small" color={SPINNER[variant]} />
-      ) : (
-        <>
-          {Icon && <Icon size={s.icon} color={SPINNER[variant]} strokeWidth={2} />}
-          <RNText className={`font-semibold ${s.text} ${LABEL[variant]}`}>{label}</RNText>
-        </>
-      )}
-    </Pressable>
+      <Pressable
+        onPress={
+          onPress &&
+          (() => {
+            if (feedback !== "none") haptics[feedback]();
+            onPress();
+          })
+        }
+        disabled={inert}
+        android_ripple={ripple("#FFFFFF")}
+        // Opacity-only press feedback — never shifts layout bounds (pro-rules).
+        style={({ pressed }) => ({
+          height: s.h,
+          paddingHorizontal: s.px,
+          borderRadius: radius.md,
+          opacity: inert ? 0.45 : pressOpacity(pressed, 0.82),
+          overflow: "hidden",
+        })}
+        className={`flex-row items-center justify-center gap-2 ${SURFACE[variant]}`}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled: inert, busy: loading }}
+      >
+        {ramp && (
+          <LinearGradient
+            colors={gradient[ramp]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        )}
+        {loading ? (
+          <ActivityIndicator size="small" color={FG[variant]} />
+        ) : (
+          <>
+            {Icon && <Icon size={s.icon} color={FG[variant]} strokeWidth={2} />}
+            <RNText className={`font-semibold ${s.text} ${LABEL[variant]}`}>{label}</RNText>
+          </>
+        )}
+      </Pressable>
+    </View>
   );
 }
 
@@ -237,24 +319,50 @@ export function IconButton({
   label,
   variant = "secondary",
   size = touch.min,
+  disabled = false,
 }: {
   icon: LucideIcon;
   onPress?: () => void;
   label: string;
   variant?: ButtonVariant;
   size?: number;
+  disabled?: boolean;
 }) {
+  const ramp = BUTTON_RAMP[variant];
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => ({ width: size, height: size, opacity: pressed ? 0.75 : 1 })}
-      className={`items-center justify-center rounded-md ${SURFACE[variant]}`}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={8}
+    <View
+      style={{
+        borderRadius: radius.md,
+        ...(ramp && !disabled ? glow(RAMP_TINT[ramp], 1) : {}),
+      }}
     >
-      <Icon size={20} color={SPINNER[variant]} strokeWidth={2} />
-    </Pressable>
+      <Pressable
+        onPress={onPress}
+        disabled={disabled}
+        style={({ pressed }) => ({
+          width: size,
+          height: size,
+          borderRadius: radius.md,
+          overflow: "hidden",
+          opacity: disabled ? 0.4 : pressed ? 0.75 : 1,
+        })}
+        className={`items-center justify-center ${SURFACE[variant]}`}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled }}
+        hitSlop={8}
+      >
+        {ramp && (
+          <LinearGradient
+            colors={gradient[ramp]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        )}
+        <Icon size={20} color={FG[variant]} strokeWidth={2} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -272,34 +380,120 @@ export function Chip({
   icon?: LucideIcon;
 }) {
   return (
-    <Pressable
-      onPress={
-        onPress &&
-        (() => {
-          haptics.select();
-          onPress();
-        })
-      }
-      android_ripple={ripple(selected ? "#FFFFFF" : colors.ink[900])}
-      // 40pt tall + hitSlop clears the 44/48 minimum without visual bulk.
-      style={({ pressed }) => ({ opacity: pressOpacity(pressed, 0.75), minHeight: 40, overflow: "hidden" })}
-      className={`flex-row items-center gap-1.5 rounded-pill border px-4 py-2 ${
-        selected ? "border-brand-700 bg-brand-700" : "border-surface-200 bg-surface-0"
-      }`}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      accessibilityLabel={label}
-      hitSlop={6}
-    >
-      {Icon && (
-        <Icon size={14} color={selected ? "#FFFFFF" : colors.ink[500]} strokeWidth={2} />
-      )}
+    <View style={{ borderRadius: 999, ...(selected ? glow(colors.brand[700], 1) : {}) }}>
+      <Pressable
+        onPress={
+          onPress &&
+          (() => {
+            haptics.select();
+            onPress();
+          })
+        }
+        android_ripple={ripple(selected ? "#FFFFFF" : colors.ink[900])}
+        // 40pt tall + hitSlop clears the 44/48 minimum without visual bulk.
+        style={({ pressed }) => ({
+          opacity: pressOpacity(pressed, 0.75),
+          minHeight: 40,
+          borderRadius: 999,
+          overflow: "hidden",
+        })}
+        className={`flex-row items-center gap-1.5 border px-4 py-2 ${
+          selected ? "border-transparent" : "border-surface-200 bg-surface-0"
+        }`}
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        accessibilityLabel={label}
+        hitSlop={6}
+      >
+        {selected && (
+          <LinearGradient
+            colors={gradient.brand}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        )}
+        {Icon && <Icon size={14} color={selected ? "#FFFFFF" : colors.ink[500]} strokeWidth={2} />}
+        <RNText
+          className={`text-sm ${selected ? "font-semibold text-white" : "font-sans text-ink-600"}`}
+        >
+          {label}
+        </RNText>
+      </Pressable>
+    </View>
+  );
+}
+
+/* ── Field ───────────────────────────────────────────────────────────────── */
+
+/**
+ * Labelled text input. Focus is a teal border rather than the platform
+ * default, because a bare TextInput on a white card is invisible until you tap
+ * it. The label sits above the field instead of doubling as the placeholder,
+ * so it survives being filled in.
+ */
+export function Field({
+  label,
+  error,
+  hint,
+  icon: Icon,
+  ...rest
+}: TextInputProps & {
+  label: string;
+  error?: string | null;
+  hint?: string;
+  icon?: LucideIcon;
+}) {
+  const [focused, setFocused] = useState(false);
+  const border = error
+    ? colors.danger[500]
+    : focused
+      ? colors.brand[600]
+      : colors.surface[200];
+
+  return (
+    <View>
       <RNText
-        className={`text-sm ${selected ? "font-semibold text-white" : "font-sans text-ink-600"}`}
+        className="mb-1.5 font-semibold text-xs uppercase text-ink-500"
+        style={{ letterSpacing: 0.8 }}
       >
         {label}
       </RNText>
-    </Pressable>
+      <View
+        className="flex-row items-center gap-2.5 px-4"
+        style={{
+          height: touch.large,
+          borderRadius: radius.md,
+          borderWidth: 1.5,
+          borderColor: border,
+          backgroundColor: focused ? colors.surface[0] : colors.surface[50],
+        }}
+      >
+        {Icon && (
+          <Icon size={18} color={focused ? colors.brand[600] : colors.ink[400]} strokeWidth={2} />
+        )}
+        <TextInput
+          {...rest}
+          onFocus={(e) => {
+            setFocused(true);
+            rest.onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            rest.onBlur?.(e);
+          }}
+          placeholderTextColor={colors.ink[400]}
+          accessibilityLabel={label}
+          className="h-full flex-1 font-sans text-base text-ink-900"
+        />
+      </View>
+      {/* Helper text sits with the field, never only at the top of the form. */}
+      {error ? (
+        <RNText className="mt-1.5 font-sans text-xs text-danger-600">{error}</RNText>
+      ) : hint ? (
+        <RNText className="mt-1.5 font-sans text-xs text-ink-400">{hint}</RNText>
+      ) : null}
+    </View>
   );
 }
 
@@ -316,6 +510,16 @@ const BADGE: Record<Tone, string> = {
   ai: "bg-ai-50 text-ai-700",
   gold: "bg-gold-50 text-gold-700",
 };
+/** The glyph has to match the label, not default to grey on a coloured chip. */
+const BADGE_ICON: Record<Tone, string> = {
+  neutral: colors.ink[500],
+  success: colors.success[700],
+  warning: colors.warning[700],
+  danger: colors.danger[700],
+  brand: colors.brand[700],
+  ai: colors.ai[700],
+  gold: colors.gold[700],
+};
 
 export function Badge({
   children,
@@ -329,7 +533,7 @@ export function Badge({
   const [bg, fg] = BADGE[tone].split(" ");
   return (
     <View className={`flex-row items-center gap-1 self-start rounded-pill px-2.5 py-1 ${bg}`}>
-      {Icon && <Icon size={11} strokeWidth={2.5} color={colors.ink[600]} />}
+      {Icon && <Icon size={11} strokeWidth={2.5} color={BADGE_ICON[tone]} />}
       <RNText className={`font-semibold text-xs ${fg}`}>{children}</RNText>
     </View>
   );

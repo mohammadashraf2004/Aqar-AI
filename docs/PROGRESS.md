@@ -297,3 +297,45 @@ Decisions are in `DECISIONS.md`.
 **MVP backend complete** — 151 tests passing, ruff clean, migrations
 reversible with zero drift. See `docs/DONE.md` for the definition-of-done
 checklist.
+
+## Security hardening pass — done (2026-08-29)
+
+Worked `docs/SECURITY_SPEC.md` top to bottom. `docs/security.md` is the living
+architecture document; the spec file stays as the requirements record with its
+§111 checklist ticked against what landed.
+
+**New `core` modules** — `ratelimit` (tiered, Redis-or-memory, plus the login
+brute-force guard), `http_security` (security headers + a raw-ASGI body-size
+limiter), `errors` (production error sanitisation), `audit` (audit trail +
+security event log), `files` (magic-byte validation, filename and storage-key
+safety), `urls` (stored-URL validation + SSRF gate), `ai_guardrails` (prompt
+fencing + output policy), `csv_safe` (formula-injection escaping).
+
+**New tables** (migration `1d7d561d6138`) — `audit_logs`, `revoked_tokens`,
+`voice_sessions`; plus `documents.visibility` and the user columns for token
+versioning, TOTP and password reset. Reversible, no drift.
+
+**Behaviour changes worth knowing about**
+- Cross-tenant reads now answer **404, not 403** (projects, leads, knowledge
+  bases, conversations, voice sessions) — a 403 confirmed the id existed.
+- `/voice/tool-call`, `/transcript`, `/resumption` require authentication and a
+  session the caller actually minted. The mobile client already minted first;
+  it now also calls the new `/voice/end` on hang-up to free its slot.
+- `/knowledge/{kb_id}/*` is tenant-scoped; end users reach the same documents
+  through `/chat`, where the retrieval scope limits them to public ones.
+- `HybridRetriever.retrieve` takes a **required** `scope`.
+- Hidden units are no longer reachable from any public read.
+- Request bodies reject unknown fields (`StrictModel`); minimum password length
+  is 12.
+- `/healthz` returns `{"status": "ok"}` only; detail moved to
+  `/internal/health` behind platform-admin auth.
+
+**Tests** — 306 passing (was 158). Seven new suites under
+`tests/test_security_*.py` covering §89–94: transport, authorization/IDOR/tenant
+isolation, RAG leakage, AI tool authorization and prompt injection, file
+uploads, SSRF/URL validation, and rate limits.
+
+**Still open** (all in `security.md` §17): malware scanning, background workers
+for ingestion, automated backups + restore rehearsal, cloud IAM least
+privilege, and the `frontend.zip` history rewrite.
+

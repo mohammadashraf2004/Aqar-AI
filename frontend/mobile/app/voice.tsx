@@ -114,6 +114,7 @@ export default function VoiceScreen() {
   }, [state]);
 
   const look = useMemo(() => ORB[state], [state]);
+  console.log("PROBE look.bg=", JSON.stringify(look?.bg), "ink900=", JSON.stringify(colors.ink[900]), "state=", state);
 
   function push(role: "user" | "assistant", text: string) {
     setLines((xs) => {
@@ -199,13 +200,25 @@ export default function VoiceScreen() {
               }}
             />
           )}
+          <View
+            style={{
+              position: "absolute",
+              left: 0,
+              top: 0,
+              height: 40,
+              width: 40,
+              borderRadius: 8,
+              backgroundColor: "magenta",
+            }}
+          />
           <Pressable
             onPress={onOrbPress}
+            cssInterop={false}
             style={({ pressed }) => ({
               height: 132,
               width: 132,
               borderRadius: 999,
-              backgroundColor: look.bg,
+              backgroundColor: "red",
               alignItems: "center",
               justifyContent: "center",
               opacity: pressed ? 0.88 : 1,

@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field, model_validator
 
+from schemas.common import StrictModel
 from schemas.preferences import UserPreferences
 from schemas.search import ProjectSummary, UnitOut, UnitSearchRequest
 
 
-class RecommendationRequest(BaseModel):
+class RecommendationRequest(StrictModel):
     preferences: UserPreferences
     unit_ids: list[int] | None = Field(default=None, description="explicit candidate set")
     search: UnitSearchRequest | None = Field(

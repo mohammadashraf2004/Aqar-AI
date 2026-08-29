@@ -23,7 +23,16 @@ import {
   refreshControl,
   type SheetHandle,
 } from "../../src/components/native";
-import { Badge, Button, Card, Display, Muted, Stack, Text } from "../../src/components/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  Display,
+  GradientPanel,
+  Muted,
+  Stack,
+  Text,
+} from "../../src/components/ui";
 import { setLocale } from "../../src/i18n";
 import { haptic } from "../../src/lib/haptics";
 import { useAuth } from "../../src/lib/auth-store";
@@ -92,18 +101,21 @@ export default function ProfileScreen() {
         })}
       >
         <Stack gap={24}>
-          {/* Identity */}
-          <View className="flex-row items-center gap-3.5">
-            <View className="h-16 w-16 items-center justify-center rounded-pill bg-brand-700">
+          {/* Identity. Profile is otherwise a column of white row groups, so
+              the account itself carries the colour and anchors the screen. */}
+          <GradientPanel ramp="brand" className="flex-row items-center gap-3.5 p-4">
+            <View className="h-14 w-14 items-center justify-center rounded-pill bg-white/20">
               <Text className="font-bold text-2xl text-white">{initial}</Text>
             </View>
             <View className="flex-1">
-              <Text className="font-bold text-xl text-ink-900" numberOfLines={1}>
+              <Text className="font-bold text-xl text-white" numberOfLines={1}>
                 {user?.full_name ?? "Welcome"}
               </Text>
-              <Muted numberOfLines={1}>{user?.email}</Muted>
+              <Text className="text-sm text-brand-100" numberOfLines={1}>
+                {user?.email}
+              </Text>
             </View>
-          </View>
+          </GradientPanel>
 
           {/* Preferences */}
           <ListGroup title="Preferences">

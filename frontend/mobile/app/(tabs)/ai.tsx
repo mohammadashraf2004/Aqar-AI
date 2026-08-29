@@ -1,3 +1,4 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { ArrowUp, Mic, Sparkles } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
@@ -19,9 +20,10 @@ import {
   RAIL_CARD_WIDTH,
   type CardData,
 } from "../../src/components/property";
-import { Chip, Muted, Subheading, Text } from "../../src/components/ui";
+import { Chip, IconButton, Muted, Subheading, Text } from "../../src/components/ui";
 import { haptic } from "../../src/lib/haptics";
-import { isIOS, tabBar } from "../../src/lib/platform";
+import { isIOS } from "../../src/lib/platform";
+import { gradient, tabBarHeight } from "../../src/lib/theme";
 import { useChat } from "../../src/hooks/queries";
 import { chatRecommendations, chatSearchUnits } from "../../src/lib/chat";
 import { useConversation } from "../../src/lib/session";
@@ -105,9 +107,20 @@ export default function AiChatScreen() {
       {/* Header */}
       <View className="flex-row items-center justify-between border-b border-surface-200 bg-surface-0 px-5 py-3">
         <View className="flex-row items-center gap-2.5">
-          <View className="h-9 w-9 items-center justify-center rounded-pill bg-ai-600">
+          <LinearGradient
+            colors={gradient.ai}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{
+              height: 36,
+              width: 36,
+              borderRadius: 999,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
             <Sparkles size={17} color="#FFFFFF" strokeWidth={2.25} />
-          </View>
+          </LinearGradient>
           <View>
             <Text className="font-semibold text-base text-ink-900">AI Assistant</Text>
             <Muted className="text-xs">Searches real inventory</Muted>
@@ -136,7 +149,7 @@ export default function AiChatScreen() {
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={isIOS ? "padding" : undefined}
-        keyboardVerticalOffset={isIOS ? tabBar.height : 0}
+        keyboardVerticalOffset={isIOS ? tabBarHeight(insets.bottom) : 0}
       >
         <ScrollView
           ref={scroller}
@@ -229,29 +242,19 @@ export default function AiChatScreen() {
             placeholder="Tell me what you're looking for…"
             placeholderTextColor={colors.ink[400]}
             multiline
-            className="max-h-28 min-h-[44px] flex-1 rounded-lg bg-surface-100 px-4 py-3 font-sans text-base text-ink-800"
+            className="max-h-28 min-h-[44px] flex-1 rounded-lg border border-surface-200 bg-surface-50 px-4 py-3 font-sans text-base text-ink-800"
             onSubmitEditing={() => send(input)}
             returnKeyType="send"
             blurOnSubmit={false}
             accessibilityLabel="Message"
           />
-          <Touchable
-            onPress={() => send(input)}
+          <IconButton
+            icon={ArrowUp}
+            label="Send message"
+            variant="primary"
             disabled={!canSend}
-            feedback="none"
-            borderless
-            accessibilityLabel="Send message"
-            style={{
-              height: 44,
-              width: 44,
-              borderRadius: 999,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: colors.brand[700],
-            }}
-          >
-            <ArrowUp size={20} color="#FFFFFF" strokeWidth={2.5} />
-          </Touchable>
+            onPress={() => send(input)}
+          />
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

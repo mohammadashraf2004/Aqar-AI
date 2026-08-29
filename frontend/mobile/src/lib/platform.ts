@@ -36,19 +36,6 @@ export const stackAnimation = isIOS ? "slide_from_right" : "fade_from_bottom";
  */
 export const sheetPresentation = isIOS ? "formSheet" : "fullScreenModal";
 
-/**
- * Tab bar chrome. Heights are the platform minimums *plus* room for a label —
- * Material bottom navigation is 80dp with labels, and iOS needs the home
- * indicator inset on top of its 49pt bar.
- */
-export const tabBar = {
-  height: isIOS ? 88 : 80,
-  paddingTop: 10,
-  paddingBottom: isIOS ? 30 : 14,
-  borderTopWidth: isAndroid ? 0 : 1,
-  elevation: isAndroid ? 8 : 0,
-};
-
 /** Elevation that reads correctly on both platforms. */
 export function elevation(level: 1 | 2 | 3) {
   const ios = {

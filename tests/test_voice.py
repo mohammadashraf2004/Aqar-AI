@@ -10,17 +10,54 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
+@pytest.fixture
+def stub_minter(monkeypatch):
+    """Replace the Gemini call so token minting works without an API key."""
+    import services.voice.service as vs
+    from voice.gemini_live import EphemeralToken
+
+    monkeypatch.setattr(
+        vs, "mint_ephemeral_token",
+        lambda **kw: EphemeralToken(
+            token="ephemeral-abc123", expires_at="2099-01-01T00:00:00+00:00",
+            model="gemini-live-test", session_id=kw["session_id"],
+        ),
+    )
+
+
+async def start_voice_session(api, ctx, session_id: str) -> None:
+    """Mint a session the way a real client does.
+
+    ``/voice/tool-call`` deliberately refuses a session id that was never
+    minted for the caller, so tests have to go through the front door (§80).
+    """
+    r = await api.post(
+        "/api/v1/voice/token",
+        headers=ctx["headers"],
+        json={"session_id": session_id, "language": "ar"},
+    )
+    assert r.status_code == 200, r.text
+
+
 # ── pure / unit ───────────────────────────────────────────────
 @pytest.mark.unit
 def test_tool_declarations_shape():
+    """Declarations are scoped to what the principal may actually call (§24)."""
+    from core.enums import UserRole
+    from tools.context import Principal
     from tools.registry import SPECS, gemini_declarations
 
-    decls = gemini_declarations()
-    assert {d["name"] for d in decls} == set(SPECS)
-    for d in decls:
+    signed_in = gemini_declarations(Principal(user_id=1, role=UserRole.USER))
+    assert {d["name"] for d in signed_in} == set(SPECS)
+    for d in signed_in:
         assert d["description"]
         assert d["parameters"]["type"] == "object"
         assert isinstance(d["parameters"]["properties"], dict)
+
+    # An anonymous session is never told about the tools that write data.
+    anonymous = {d["name"] for d in gemini_declarations()}
+    assert "search_units" in anonymous
+    assert {"create_lead", "request_viewing", "save_unit"}.isdisjoint(anonymous)
 
 
 @pytest.mark.unit
@@ -59,17 +96,7 @@ async def test_token_503_without_key(api, developer_ctx):
     assert "key" in r.text.lower() or "token" in r.text.lower()
 
 
-async def test_token_success_with_stubbed_minter(api, developer_ctx, monkeypatch):
-    import services.voice.service as vs
-    from voice.gemini_live import EphemeralToken
-
-    monkeypatch.setattr(
-        vs, "mint_ephemeral_token",
-        lambda **kw: EphemeralToken(
-            token="ephemeral-abc123", expires_at="2099-01-01T00:00:00+00:00",
-            model="gemini-live-test", session_id=kw["session_id"],
-        ),
-    )
+async def test_token_success_with_stubbed_minter(api, developer_ctx, stub_minter):
     r = await api.post(
         "/api/v1/voice/token",
         headers=developer_ctx["headers"],
@@ -85,7 +112,7 @@ async def test_token_success_with_stubbed_minter(api, developer_ctx, monkeypatch
     assert "sk-" not in r.text and "AIza" not in r.text
 
 
-async def test_tool_call_shares_the_text_tool_layer(api, developer_ctx):
+async def test_tool_call_shares_the_text_tool_layer(api, developer_ctx, stub_minter):
     ctx = developer_ctx
     pr = await api.post(
         f"/api/v1/developer/{ctx['developer_id']}/projects",
@@ -99,8 +126,10 @@ async def test_tool_call_shares_the_text_tool_layer(api, developer_ctx):
               "bedrooms": 3, "price": "8000000", "status": "available"},
     )
 
+    await start_voice_session(api, ctx, "sv1")
     r = await api.post(
         "/api/v1/voice/tool-call",
+        headers=ctx["headers"],
         json={"session_id": "sv1", "name": "search_units", "args": {"bedrooms": 3, "city": "New Cairo"}},
     )
     assert r.status_code == 200, r.text
@@ -110,8 +139,9 @@ async def test_tool_call_shares_the_text_tool_layer(api, developer_ctx):
     assert body["result"]["units"][0]["unit_number"] == "V-1"
 
 
-async def test_tool_call_create_lead_persists(api, developer_ctx):
+async def test_tool_call_create_lead_persists(api, developer_ctx, stub_minter):
     ctx = developer_ctx
+    await start_voice_session(api, ctx, "sv2")
     # authed user so the lead attaches to a user
     r = await api.post(
         "/api/v1/voice/tool-call",
@@ -136,17 +166,22 @@ async def test_tool_call_create_lead_persists(api, developer_ctx):
 
 
 async def test_transcript_and_resumption_persist(api, developer_ctx):
+    headers = developer_ctx["headers"]
     r = await api.post(
         "/api/v1/voice/transcript",
+        headers=headers,
         json={"session_id": "sv3", "role": "user", "text": "عايز شقة في التجمع"},
     )
     assert r.status_code == 204
     await api.post(
         "/api/v1/voice/transcript",
+        headers=headers,
         json={"session_id": "sv3", "role": "assistant", "text": "تمام، ميزانيتك كام؟"},
     )
     r = await api.post(
-        "/api/v1/voice/resumption", json={"session_id": "sv3", "handle": "resume-token-xyz"}
+        "/api/v1/voice/resumption",
+        headers=headers,
+        json={"session_id": "sv3", "handle": "resume-token-xyz"},
     )
     assert r.status_code == 204
 
@@ -164,7 +199,7 @@ async def test_transcript_and_resumption_persist(api, developer_ctx):
     assert conv.channel.value == "voice"
 
 
-async def test_voice_and_text_share_conversation_state(api, developer_ctx):
+async def test_voice_and_text_share_conversation_state(api, developer_ctx, stub_minter):
     ctx = developer_ctx
     pr = await api.post(
         f"/api/v1/developer/{ctx['developer_id']}/projects",
@@ -178,11 +213,16 @@ async def test_voice_and_text_share_conversation_state(api, developer_ctx):
               "bedrooms": 3, "price": "8000000", "status": "available"},
     )
     # text turn sets preferences on session "shared1"
-    await api.post("/api/v1/chat", json={"session_id": "shared1",
-                                         "message": "عايز 3 أوض في التجمع تحت 10 مليون"})
+    await api.post(
+        "/api/v1/chat",
+        headers=ctx["headers"],
+        json={"session_id": "shared1", "message": "عايز 3 أوض في التجمع تحت 10 مليون"},
+    )
+    await start_voice_session(api, ctx, "shared1")
     # voice tool-call on the same session reads them for recommendations
     r = await api.post(
         "/api/v1/voice/tool-call",
+        headers=ctx["headers"],
         json={"session_id": "shared1", "name": "recommend_units",
               "args": {"preferences": {"bedrooms": 3, "locations": ["New Cairo"]}}},
     )

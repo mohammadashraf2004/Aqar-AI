@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from core.enums import InstallmentFrequency
 from core.money import piastres_to_egp
-from schemas.common import ORMModel
+from schemas.common import ORMModel, StrictModel
 
 
 class ScheduleEntry(BaseModel):
@@ -15,7 +15,7 @@ class ScheduleEntry(BaseModel):
     label: str | None = None
 
 
-class PaymentPlanCreate(BaseModel):
+class PaymentPlanCreate(StrictModel):
     unit_id: int | None = None
     name: str | None = Field(default=None, max_length=160)
     down_payment_percentage: Decimal | None = Field(default=None, ge=0, le=100)

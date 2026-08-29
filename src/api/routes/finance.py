@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from dataclasses import asdict
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
+from core.ratelimit import rate_limit
 from schemas.finance import (
     AffordabilityRequest,
     AffordabilityResult,
@@ -16,7 +17,13 @@ from services.finance.service import (
     calculate_payment_plan,
 )
 
-router = APIRouter(prefix="/finance", tags=["finance"])
+router = APIRouter(
+    prefix="/finance",
+    tags=["finance"],
+    # Payment maths is server-side and authoritative (§74); the limit is here
+    # because the endpoint is public and trivially scriptable.
+    dependencies=[Depends(rate_limit("public", "RATE_LIMIT_PUBLIC"))],
+)
 
 
 @router.post("/payment-plan", response_model=PaymentPlanCalcResult)

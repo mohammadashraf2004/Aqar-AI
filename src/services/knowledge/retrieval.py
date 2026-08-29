@@ -3,6 +3,25 @@ merged with Reciprocal Rank Fusion (report §14).
 
 Vectors live in per-namespace ``collection_<size>_<kb_id>`` tables (D3); FTS and
 metadata live on the stable ``chunks`` table. Both sides key on ``chunk_id``.
+
+**Access control (security spec §28–29).** Every retrieval takes a mandatory
+:class:`RetrievalScope` derived from the authenticated principal. It is applied
+as a SQL predicate over ``documents`` to the *candidate* set — after both
+retrieval arms have produced hits, before ranking, and long before any text is
+handed to a model. Two consequences worth stating plainly:
+
+* The vector index is not authorization-aware, and it never has to be. A vector
+  hit is only a candidate id; it survives only if the authorization query says
+  the caller may see that chunk. Metadata copied into the vector store is used
+  for relevance, never for permission.
+* A chunk with no ``documents`` row carries no visibility, so it is retrievable
+  only by a platform admin. That is the conservative reading, and it keeps
+  legacy chunks ingested before the visibility column existed out of tenant and
+  public results.
+
+``scope`` is a required argument on purpose. An access-control parameter that
+defaults to something is an access-control parameter that will eventually be
+forgotten at a call site.
 """
 from __future__ import annotations
 
@@ -12,7 +31,7 @@ from sqlalchemy import bindparam, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import get_settings
-from schemas.knowledge import Citation, KnowledgeChunk, KnowledgeFilters
+from schemas.knowledge import Citation, KnowledgeChunk, KnowledgeFilters, RetrievalScope
 
 
 @dataclass
@@ -26,6 +45,34 @@ def collection_name(kb_id: int, embedding_size: int) -> str:
     return f"collection_{embedding_size}_{kb_id}".strip()
 
 
+def _scope_clause(scope: RetrievalScope, params: dict) -> str:
+    """SQL predicate over the joined ``documents`` alias ``d`` for ``scope``.
+
+    Returns a clause that is always safe to ``AND`` into a WHERE. Values go in
+    through bind parameters — never string interpolation (§18).
+    """
+    if scope.unrestricted:
+        return "TRUE"
+
+    allowed = {v.value for v in scope.visibilities}
+    branches: list[str] = []
+    if "public" in allowed:
+        branches.append("d.visibility = 'public'")
+    if "tenant" in allowed and scope.developer_ids:
+        params["scope_dev_ids"] = list(scope.developer_ids)
+        branches.append("(d.visibility = 'tenant' AND d.developer_id IN :scope_dev_ids)")
+    if not branches:
+        return "FALSE"
+    return "d.id IS NOT NULL AND (" + " OR ".join(branches) + ")"
+
+
+def _expanding(sql, params: dict):
+    """Bind the list-valued parameters this module uses, when present."""
+    if "scope_dev_ids" in params:
+        sql = sql.bindparams(bindparam("scope_dev_ids", expanding=True))
+    return sql
+
+
 class HybridRetriever:
     def __init__(self, session: AsyncSession, embedding_client, vectordb_client) -> None:
         self.session = session
@@ -37,6 +84,7 @@ class HybridRetriever:
         kb_id: int,
         query: str,
         *,
+        scope: RetrievalScope,
         filters: KnowledgeFilters | None = None,
         top_k: int = 6,
     ) -> list[KnowledgeChunk]:
@@ -67,9 +115,17 @@ class HybridRetriever:
                 kept += 1
 
         # ── FTS side (+ metadata filter) ──
-        for rank, cid in enumerate(await self._fts(kb_id, query, filters, fts_k)):
+        for rank, cid in enumerate(await self._fts(kb_id, query, filters, scope, fts_k)):
             hits.setdefault(cid, _Hit(cid)).fts_rank = rank
 
+        if not hits:
+            return []
+
+        # ── authorization gate (§28) ──
+        # Applies to the union of both arms, so a vector-only hit can never
+        # bypass the scope the FTS query was built with.
+        permitted = await self._authorized(list(hits), kb_id, filters, scope)
+        hits = {cid: h for cid, h in hits.items() if cid in permitted}
         if not hits:
             return []
 
@@ -85,31 +141,56 @@ class HybridRetriever:
         ordered = sorted(hits.values(), key=rrf, reverse=True)[:top_k]
         return await self._materialise(ordered, rrf)
 
-    async def _fts(
-        self, kb_id: int, query: str, filters: KnowledgeFilters, limit: int
-    ) -> list[int]:
-        clauses = [
-            "kb_id = :kb",
-            "search_vector @@ websearch_to_tsquery('simple', :q)",
-        ]
-        params: dict = {"kb": kb_id, "q": query, "lim": limit}
-        if filters.document_type is not None:
-            clauses.append("chunk_metadata->>'document_type' = :dt")
-            params["dt"] = filters.document_type.value
-        if filters.language is not None:
-            clauses.append("chunk_metadata->>'language' = :lang")
-            params["lang"] = filters.language.value
-        if filters.project_id is not None:
-            clauses.append("chunk_metadata->>'project_id' = :pid")
-            params["pid"] = str(filters.project_id)
-        if filters.developer_id is not None:
-            clauses.append("chunk_metadata->>'developer_id' = :did")
-            params["did"] = str(filters.developer_id)
+    # ── candidate authorization ─────────────────────────────────
+    async def _authorized(
+        self,
+        chunk_ids: list[int],
+        kb_id: int,
+        filters: KnowledgeFilters,
+        scope: RetrievalScope,
+    ) -> set[int]:
+        """Ids from ``chunk_ids`` this scope may actually see."""
+        if not chunk_ids:
+            return set()
+        params: dict = {"ids": chunk_ids, "kb": kb_id}
+        clauses = ["c.id IN :ids", "c.kb_id = :kb", _scope_clause(scope, params)]
+        clauses += _filter_clauses(filters, params)
+        sql = _expanding(
+            text(
+                "SELECT c.id FROM chunks c "
+                "LEFT JOIN documents d ON d.id = c.document_id "
+                f"WHERE {' AND '.join(clauses)}"
+            ).bindparams(bindparam("ids", expanding=True)),
+            params,
+        )
+        rows = (await self.session.execute(sql, params)).scalars().all()
+        return set(rows)
 
-        sql = text(
-            f"SELECT id FROM chunks WHERE {' AND '.join(clauses)} "
-            "ORDER BY ts_rank(search_vector, websearch_to_tsquery('simple', :q)) DESC "
-            "LIMIT :lim"
+    async def _fts(
+        self,
+        kb_id: int,
+        query: str,
+        filters: KnowledgeFilters,
+        scope: RetrievalScope,
+        limit: int,
+    ) -> list[int]:
+        params: dict = {"kb": kb_id, "q": query, "lim": limit}
+        clauses = [
+            "c.kb_id = :kb",
+            "c.search_vector @@ websearch_to_tsquery('simple', :q)",
+            _scope_clause(scope, params),
+        ]
+        clauses += _filter_clauses(filters, params)
+
+        sql = _expanding(
+            text(
+                "SELECT c.id FROM chunks c "
+                "LEFT JOIN documents d ON d.id = c.document_id "
+                f"WHERE {' AND '.join(clauses)} "
+                "ORDER BY ts_rank(c.search_vector, websearch_to_tsquery('simple', :q)) DESC "
+                "LIMIT :lim"
+            ),
+            params,
         )
         rows = (await self.session.execute(sql, params)).scalars().all()
         return list(rows)
@@ -152,6 +233,24 @@ class HybridRetriever:
                 )
             )
         return out
+
+
+def _filter_clauses(filters: KnowledgeFilters, params: dict) -> list[str]:
+    """Caller-supplied narrowing, always ANDed on top of the scope clause."""
+    clauses: list[str] = []
+    if filters.document_type is not None:
+        clauses.append("c.chunk_metadata->>'document_type' = :dt")
+        params["dt"] = filters.document_type.value
+    if filters.language is not None:
+        clauses.append("c.chunk_metadata->>'language' = :lang")
+        params["lang"] = filters.language.value
+    if filters.project_id is not None:
+        clauses.append("c.chunk_metadata->>'project_id' = :pid")
+        params["pid"] = str(filters.project_id)
+    if filters.developer_id is not None:
+        clauses.append("c.chunk_metadata->>'developer_id' = :did")
+        params["did"] = str(filters.developer_id)
+    return clauses
 
 
 def _as_int(v) -> int | None:

@@ -11,6 +11,7 @@ from sqlalchemy import Float, and_, cast, func, literal, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from core.enums import UnitStatus
 from core.money import egp_to_piastres
 from models.db_schemes.project import Project
 from models.db_schemes.unit import Unit, UnitVisualization
@@ -32,9 +33,29 @@ class PropertySearchService:
         self.session = session
 
     async def search_units(
-        self, req: UnitSearchRequest, *, freshness_days: int
+        self,
+        req: UnitSearchRequest,
+        *,
+        freshness_days: int,
+        include_hidden: bool = False,
     ) -> UnitSearchResponse:
-        conds = [Unit.status.in_(req.statuses)] if req.statuses else []
+        """Execute a structured search.
+
+        ``include_hidden`` is a keyword argument rather than a request field on
+        purpose: it must be unreachable from a request body, so only a caller
+        that has already established ownership can pass it (§13).
+        """
+        # A client chooses which statuses to see, but never gets to choose
+        # HIDDEN: that is the developer saying "do not show this", and asking
+        # for it politely does not change the answer (§13, §66). Owning
+        # developers read their hidden inventory through the tenant-scoped
+        # /developer routes instead.
+        statuses = list(req.statuses or UnitStatus.publicly_visible())
+        if not include_hidden:
+            statuses = [s for s in statuses if s != UnitStatus.HIDDEN]
+        if not statuses:
+            return UnitSearchResponse(total=0, limit=req.limit, offset=req.offset, items=[])
+        conds = [Unit.status.in_(statuses)]
 
         if req.developer_id is not None:
             conds.append(Project.developer_id == req.developer_id)

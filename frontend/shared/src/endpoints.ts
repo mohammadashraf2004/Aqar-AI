@@ -110,6 +110,10 @@ export function endpoints(api: ApiClient) {
         api.post<void>(`${P}/voice/transcript`, { session_id, role, text }),
       resumption: (session_id: string, handle: string | null) =>
         api.post<void>(`${P}/voice/resumption`, { session_id, handle }),
+      // Releases the session's concurrency slot server-side. Without this the
+      // backend only reclaims it once VOICE_MAX_SESSION_SECONDS elapses.
+      end: (session_id: string, reason = "client") =>
+        api.post<void>(`${P}/voice/end`, { session_id, reason }),
     },
 
     developer: (devId: number) => ({

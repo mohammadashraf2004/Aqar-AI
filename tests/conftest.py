@@ -49,6 +49,28 @@ def require_db(db_available: bool) -> None:
         pytest.skip("no database reachable")
 
 
+# ── rate limiting ─────────────────────────────────────────────────
+# Production limits (5 auth calls/min per IP, 20 AI calls/min) would throttle a
+# test suite that registers and logs in hundreds of times from one address. So
+# the limiter is off by default and switched on only for the tests that are
+# actually about it — mark those ``@pytest.mark.ratelimited``.
+@pytest.fixture(autouse=True)
+def rate_limit_policy(request):
+    from core import ratelimit
+    from core.config import get_settings
+
+    settings = get_settings()
+    ratelimit.reset_backend()
+    enabled = "ratelimited" in {m.name for m in request.node.iter_markers()}
+    previous = settings.RATE_LIMIT_ENABLED
+    settings.RATE_LIMIT_ENABLED = enabled
+    try:
+        yield
+    finally:
+        settings.RATE_LIMIT_ENABLED = previous
+        ratelimit.reset_backend()
+
+
 _TRUNCATE_SKIP = {"alembic_version", "spatial_ref_sys"}
 
 
@@ -99,12 +121,14 @@ async def api(require_db):
     engine = create_async_engine(get_settings().ASYNC_DATABASE_URL, poolclass=NullPool)
     sm = async_sessionmaker(engine, expire_on_commit=False)
 
-    from fastapi.middleware.cors import CORSMiddleware
+    from core.errors import install_error_handlers
+    from main import install_security_middleware
 
+    # Build on the same middleware + error handlers the server runs, so the
+    # security behaviour under test is the deployed behaviour.
     app = FastAPI()
-    app.add_middleware(
-        CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"]
-    )
+    install_security_middleware(app)
+    install_error_handlers(app)
     app.include_router(api_router)
 
     async def _get_db():
@@ -188,7 +212,12 @@ async def api_kb(require_db):
     engine = create_async_engine(get_settings().ASYNC_DATABASE_URL, poolclass=NullPool)
     sm = async_sessionmaker(engine, expire_on_commit=False)
 
+    from core.errors import install_error_handlers
+    from main import install_security_middleware
+
     app = FastAPI()
+    install_security_middleware(app)
+    install_error_handlers(app)
     app.include_router(api_router)
     app.embedding_client = FakeEmbedding()
     app.generation_client = FakeGeneration()

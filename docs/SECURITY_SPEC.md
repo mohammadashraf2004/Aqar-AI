@@ -1,9 +1,15 @@
 # Security & Cybersecurity Implementation Specification
 
-> **Status: QUEUED — not yet implemented.** Captured 2026-08-28 from the user's
-> spec. The UI/UX pass was prioritised first. Work this top-to-bottom afterwards;
-> tick items in §111 as they land. Items already satisfied by the current build
-> are marked ✅ with the implementing file.
+> **Status: IMPLEMENTED (application layer), 2026-08-28.** Captured from the
+> user's spec, then worked top-to-bottom. `docs/security.md` is now the living
+> description of what the code does; **this file stays as the requirements
+> record** — read it to know what was asked for, read `security.md` to know what
+> was built.
+>
+> §111 below is ticked against the implementation. The items still open are
+> infrastructure and operations (backups, restore rehearsal, cloud IAM, malware
+> scanning, background workers) plus the `frontend.zip` history rewrite — all
+> called out in `security.md` §13 and §17.
 
 ## 0–2. Objective & threat model
 
@@ -307,45 +313,49 @@ security, infrastructure, incident response, backup strategy.
 
 ## 111. Pre-MVP checklist
 
-- [ ] HTTPS everywhere
-- [ ] PostgreSQL private
-- [ ] Secrets removed from repository
-- [ ] Secret scanning enabled
-- [x] Strong password hashing (argon2id)
-- [ ] Secure sessions (rotation / revocation)
+Ticked = enforced in code and covered by a test in `tests/test_security_*.py`.
+Unticked items are infrastructure/operations, or are listed under
+`security.md` §17 "What is deliberately not done".
+
+- [ ] HTTPS everywhere — *deployment; app emits HSTS on TLS and refuses `http://` CORS origins in prod*
+- [x] PostgreSQL private — *loopback-only in compose, unpublished in prod*
+- [x] Secrets removed from repository — *only `.env.example` files tracked; `frontend.zip` verified free of credentials but still needs a history rewrite (§13)*
+- [x] Secret scanning enabled — *gitleaks over full history, `.github/workflows/security.yml`*
+- [x] Strong password hashing (argon2id) — *plus opportunistic re-hash*
+- [x] Secure sessions (rotation / revocation) — *`jti` denylist + `token_version`*
 - [x] RBAC
-- [x] Multi-tenant isolation
-- [x] IDOR tests
-- [ ] Rate limiting
-- [ ] Request size limits
-- [x] Input validation (Pydantic)
+- [x] Multi-tenant isolation — *404 on cross-tenant, not 403*
+- [x] IDOR tests — *`test_security_authz.py`*
+- [x] Rate limiting — *tiered, Redis-backed, `core/ratelimit.py`*
+- [x] Request size limits — *`BodySizeLimitMiddleware` + per-endpoint ceilings*
+- [x] Input validation (Pydantic) — *`StrictModel`, `extra="forbid"`*
 - [x] SQL injection protection
-- [ ] XSS protection review
-- [ ] CSRF protection where applicable
-- [ ] CORS restricted (currently `*`)
-- [ ] Security headers
-- [ ] Secure object storage
-- [ ] Signed URLs
+- [x] XSS protection review — *stored-URL validation, no SVG uploads, `nosniff` + sandbox CSP on stored files*
+- [ ] CSRF protection where applicable — *N/A: bearer tokens only, no cookie session (`security.md` §17)*
+- [x] CORS restricted — *explicit origins required in prod; `*` and credentials mutually exclusive*
+- [x] Security headers — *`SecurityHeadersMiddleware`*
+- [x] Secure object storage — *private bucket, SSE, no anonymous download*
+- [x] Signed URLs — *short-lived presigned GET/PUT, scoped to one key*
 - [x] File validation (type/size/magic bytes)
-- [ ] Malware scanning strategy
-- [x] 3D upload security (format + size + magic bytes)
-- [ ] Excel security (row/column/timeout limits)
-- [ ] RAG access control
-- [ ] Prompt injection defenses
-- [ ] Tool authorization
-- [ ] LangGraph execution limits
+- [ ] Malware scanning strategy — *documented, not implemented (`security.md` §17)*
+- [x] 3D upload security — *format + size + magic bytes + glTF URI restrictions*
+- [x] Excel security — *row/column/size/timeout limits, macro formats refused*
+- [x] RAG access control — *`RetrievalScope`, applied before results are returned*
+- [x] Prompt injection defenses — *fenced prompts, output screening, no fence escape*
+- [x] Tool authorization — *`tools/policy.py`, checked before dispatch*
+- [x] LangGraph execution limits — *recursion limit, turn timeout, tool budget*
 - [x] Gemini ephemeral authentication
-- [ ] Gemini usage limits
+- [x] Gemini usage limits — *concurrency, daily, duration, per-minute*
 - [x] No Gemini API key in frontend
-- [ ] Audit logging
-- [ ] Error sanitization
-- [ ] Dependency scanning
-- [ ] Container scanning
-- [ ] Cloud least privilege
-- [ ] Database backups
-- [ ] Restore test
-- [ ] Incident response plan
-- [ ] Security documentation
+- [x] Audit logging — *`audit_logs`, independent transaction*
+- [x] Error sanitization — *generic 5xx in prod, request id for correlation*
+- [x] Dependency scanning — *pip-audit + npm audit in CI*
+- [x] Container scanning — *Trivy image + config*
+- [ ] Cloud least privilege — *deployment; runtime role must exclude `CreateBucket` (asserted by `StorageService` refusing auto-create in prod)*
+- [ ] Database backups — *operations*
+- [ ] Restore test — *operations; rehearse quarterly*
+- [x] Incident response plan — *`docs/security.md` §16*
+- [x] Security documentation — *`docs/security.md`*
 
 ## 112. Final principle
 

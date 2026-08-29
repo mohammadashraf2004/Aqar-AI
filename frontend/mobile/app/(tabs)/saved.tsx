@@ -8,7 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { refreshControl } from "../../src/components/native";
 import { PropertyCard, cardDataFromUnit, type CardData } from "../../src/components/property";
 import { CardSkeletonList, EmptyState, ErrorState } from "../../src/components/states";
-import { Button, Display, Muted } from "../../src/components/ui";
+import { Badge, Button, Display, Muted } from "../../src/components/ui";
 import { api } from "../../src/lib/api";
 import { haptic } from "../../src/lib/haptics";
 import { useAuth } from "../../src/lib/auth-store";
@@ -53,13 +53,12 @@ export default function SavedScreen() {
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-surface-50">
-      <View className="px-5 pb-2 pt-2">
-        <Display>Saved</Display>
-        {count > 0 && (
-          <Muted className="mt-1">
-            {count} {count === 1 ? "property" : "properties"}
-          </Muted>
-        )}
+      <View className="px-5 pb-3 pt-2">
+        <View className="flex-row items-center gap-2.5">
+          <Display>Saved</Display>
+          {count > 0 && <Badge tone="brand">{count}</Badge>}
+        </View>
+        {count > 0 && <Muted className="mt-1">Tap the heart on a card to remove it.</Muted>}
       </View>
 
       {saved.isPending ? (
@@ -90,7 +89,6 @@ export default function SavedScreen() {
         <FlashList
           data={items}
           keyExtractor={(i) => String(i.unitId)}
-          estimatedItemSize={320}
           renderItem={({ item }) => (
             // The heart un-saves in place — no drill-in required.
             <PropertyCard

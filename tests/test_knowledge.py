@@ -67,7 +67,7 @@ async def kb(require_db):
     from sqlalchemy.pool import NullPool
 
     from core.config import get_settings
-    from core.enums import DocumentType, Language
+    from core.enums import DocumentType, DocumentVisibility, Language
     from models.db_schemes.developer import Developer
     from models.db_schemes.document import Document
     from models.db_schemes.knowledge import Asset, DataChunk, KnowledgeBase
@@ -90,10 +90,12 @@ async def kb(require_db):
         doc = Document(
             kb_id=kb_row.id, developer_id=dev.id, title="Palm Hills Brochure",
             document_type=DocumentType.BROCHURE, language=Language.EN, source_name="brochure.pdf",
+            visibility=DocumentVisibility.PUBLIC,
         )
         faq = Document(
             kb_id=kb_row.id, developer_id=dev.id, title="Palm Hills FAQ",
             document_type=DocumentType.FAQ, language=Language.EN, source_name="faq.md",
+            visibility=DocumentVisibility.PUBLIC,
         )
         s.add_all([doc, faq])
         await s.flush()
@@ -120,6 +122,7 @@ async def kb(require_db):
             chunk_ids.append(c.id)
         await s.commit()
         kb_id = kb_row.id
+        dev_id = dev.id
 
     async with sm() as s:
         svc = KnowledgeRetrievalService(
@@ -134,13 +137,22 @@ async def kb(require_db):
         )
         n = await svc.index_chunk_rows(kb_id, chunk_ids)
         assert n == 4
-        yield {"svc": svc, "kb_id": kb_id, "chunk_ids": chunk_ids}
+        yield {
+            "svc": svc,
+            "kb_id": kb_id,
+            "chunk_ids": chunk_ids,
+            "developer_id": dev_id,
+        }
 
     await engine.dispose()
 
 
 async def test_retrieve_ranks_relevant_chunk_first(kb):
-    res = await kb["svc"].retrieve(kb["kb_id"], "swimming pool and gym")
+    from schemas.knowledge import RetrievalScope
+
+    res = await kb["svc"].retrieve(
+        kb["kb_id"], "swimming pool and gym", scope=RetrievalScope.public()
+    )
     assert res.has_support is True
     assert res.chunks
     assert "swimming pool" in res.chunks[0].text.lower()
@@ -152,10 +164,11 @@ async def test_retrieve_ranks_relevant_chunk_first(kb):
 
 async def test_metadata_filter_restricts_to_document_type(kb):
     from core.enums import DocumentType
-    from schemas.knowledge import KnowledgeFilters
+    from schemas.knowledge import KnowledgeFilters, RetrievalScope
 
     res = await kb["svc"].retrieve(
         kb["kb_id"], "maintenance fee delivery",
+        scope=RetrievalScope.public(),
         filters=KnowledgeFilters(document_type=DocumentType.FAQ),
     )
     assert res.chunks
@@ -163,13 +176,21 @@ async def test_metadata_filter_restricts_to_document_type(kb):
 
 
 async def test_no_support_for_unrelated_query(kb):
-    res = await kb["svc"].retrieve(kb["kb_id"], "photosynthesis chlorophyll mitochondria")
+    from schemas.knowledge import RetrievalScope
+
+    res = await kb["svc"].retrieve(
+        kb["kb_id"], "photosynthesis chlorophyll mitochondria", scope=RetrievalScope.public()
+    )
     assert res.has_support is False
     assert res.chunks == []
 
 
 async def test_answer_is_grounded_and_cited(kb):
-    ans = await kb["svc"].answer(kb["kb_id"], "is there a pool?")
+    from schemas.knowledge import RetrievalScope
+
+    ans = await kb["svc"].answer(
+        kb["kb_id"], "is there a pool?", scope=RetrievalScope.public()
+    )
     assert ans.has_support is True
     assert ans.answer and ans.answer.startswith("GROUNDED ANSWER")
     assert ans.chunks_used >= 1
@@ -177,7 +198,11 @@ async def test_answer_is_grounded_and_cited(kb):
 
 
 async def test_answer_refuses_without_support(kb):
-    ans = await kb["svc"].answer(kb["kb_id"], "tesla roadster acceleration figures")
+    from schemas.knowledge import RetrievalScope
+
+    ans = await kb["svc"].answer(
+        kb["kb_id"], "tesla roadster acceleration figures", scope=RetrievalScope.public()
+    )
     assert ans.has_support is False
     assert ans.answer is None
     assert ans.citations == []

@@ -6,6 +6,7 @@ Importing this module registers all tables on ``Base.metadata`` — Alembic's
 from __future__ import annotations
 
 from database.base import Base
+from models.db_schemes.audit import AuditLog, RevokedToken, VoiceSession
 from models.db_schemes.conversation import Conversation
 from models.db_schemes.developer import Developer
 from models.db_schemes.document import Document
@@ -23,6 +24,9 @@ LegacyProject = KnowledgeBase
 
 __all__ = [
     "Base",
+    "AuditLog",
+    "RevokedToken",
+    "VoiceSession",
     "Conversation",
     "Developer",
     "Document",

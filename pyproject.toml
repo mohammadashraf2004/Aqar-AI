@@ -36,6 +36,7 @@ markers = [
     "unit: fast, no external services",
     "db: requires a Postgres (PostGIS + pgvector) database",
     "integration: requires external APIs (OpenAI/Cohere/Gemini/S3)",
+    "ratelimited: exercises the rate limiter; keeps it enabled for the test",
 ]
 
 [tool.mypy]

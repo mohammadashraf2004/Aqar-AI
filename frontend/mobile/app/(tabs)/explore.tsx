@@ -91,7 +91,7 @@ export default function ExploreScreen() {
             className="h-12 flex-1 flex-row items-center gap-2.5 rounded-pill bg-surface-0 px-4"
             style={{ borderWidth: 1, borderColor: colors.surface[200], ...elevation(1) }}
           >
-            <Search size={18} color={colors.ink[400]} strokeWidth={2} />
+            <Search size={18} color={colors.brand[600]} strokeWidth={2.25} />
             <TextInput
               value={query}
               onChangeText={setQuery}
@@ -209,7 +209,6 @@ export default function ExploreScreen() {
         <FlashList
           data={items}
           keyExtractor={(i) => String(i.unitId)}
-          estimatedItemSize={320}
           renderItem={({ item }) => <PropertyCard data={item} />}
           ItemSeparatorComponent={() => <View className="h-4" />}
           contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28 }}

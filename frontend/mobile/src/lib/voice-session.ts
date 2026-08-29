@@ -214,6 +214,10 @@ export function createVoiceSession(
       flushUser();
       flushAssistant();
       teardownIO();
+      // Tell the backend the session is over so its concurrency slot is freed
+      // immediately rather than at the duration cap. Best-effort: the server
+      // expires stale sessions on its own if this never arrives.
+      void api.voice.end(sessionId).catch(() => undefined);
       cb.onState("idle");
     },
   };

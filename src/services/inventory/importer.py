@@ -6,8 +6,11 @@ Either way an :class:`ImportReport` accounts for every input row.
 """
 from __future__ import annotations
 
+import asyncio
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.config import get_settings
 from core.enums import VerificationSource
 from core.money import egp_to_piastres
 from ingestion.excel_csv.units import (
@@ -35,8 +38,28 @@ class InventoryImporter:
         *,
         dry_run: bool = True,
     ) -> ImportReport:
-        await self.svc._owned_project(developer_id, project_id)
+        """Import under a wall-clock budget (security spec §69–70).
 
+        Parsing and row validation are CPU-bound work driven entirely by an
+        uploaded file, so the whole run is bounded rather than trusted to
+        finish. Ownership of the project is asserted first — the import path is
+        as much a tenant boundary as any other developer route (§13).
+        """
+        await self.svc._owned_project(developer_id, project_id)
+        return await asyncio.wait_for(
+            self._run(developer_id, project_id, content, filename, dry_run=dry_run),
+            timeout=get_settings().IMPORT_TIMEOUT_SECONDS,
+        )
+
+    async def _run(
+        self,
+        developer_id: int,
+        project_id: int,
+        content: bytes,
+        filename: str,
+        *,
+        dry_run: bool = True,
+    ) -> ImportReport:
         try:
             df = read_table(content, filename)
         except SheetParseError as exc:

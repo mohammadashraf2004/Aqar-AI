@@ -3,15 +3,15 @@ from __future__ import annotations
 import datetime as _dt
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from core.enums import LeadPurpose, LeadStatus, ViewingStatus
 from core.money import piastres_to_egp
-from schemas.common import ORMModel
+from schemas.common import ORMModel, StrictModel
 from schemas.preferences import UserPreferences
 
 
-class LeadCreate(BaseModel):
+class LeadCreate(StrictModel):
     preferences: UserPreferences = Field(default_factory=UserPreferences)
     selected_units: list[int] = Field(default_factory=list)
     selected_projects: list[int] = Field(default_factory=list)
@@ -55,7 +55,7 @@ class LeadOut(ORMModel):
         return None if self.budget_piastres is None else piastres_to_egp(self.budget_piastres)
 
 
-class ViewingCreate(BaseModel):
+class ViewingCreate(StrictModel):
     unit_id: int | None = None
     project_id: int | None = None
     preferred_slots: list[str] = Field(default_factory=list, max_length=10)
@@ -63,6 +63,6 @@ class ViewingCreate(BaseModel):
     contact_phone: str | None = Field(default=None, max_length=32)
 
 
-class LeadStatusUpdate(BaseModel):
+class LeadStatusUpdate(StrictModel):
     status: LeadStatus | None = None
     notes: str | None = Field(default=None, max_length=4000)

@@ -30,3 +30,19 @@ Thumbs.db
 # Secrets
 docker/env/.env.*
 !docker/env/.env.example.*
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+service-account*.json
+
+# Archives — never committed. An archive in git is unreviewable content that
+# every clone and every build has to carry, and anything sensitive inside it is
+# permanently in history (§96).
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar

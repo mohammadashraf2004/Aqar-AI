@@ -31,12 +31,22 @@ jest.mock("../api", () => ({
       toolCall: jest.fn(),
       transcript: jest.fn().mockResolvedValue(undefined),
       resumption: jest.fn().mockResolvedValue(undefined),
+      end: jest.fn().mockResolvedValue(undefined),
     },
   },
 }));
 
 const { api: mockApi } = jest.requireMock("../api") as {
-  api: { voice: { config: jest.Mock; token: jest.Mock; toolCall: jest.Mock; transcript: jest.Mock; resumption: jest.Mock } };
+  api: {
+    voice: {
+      config: jest.Mock;
+      token: jest.Mock;
+      toolCall: jest.Mock;
+      transcript: jest.Mock;
+      resumption: jest.Mock;
+      end: jest.Mock;
+    };
+  };
 };
 const voice = mockApi.voice;
 

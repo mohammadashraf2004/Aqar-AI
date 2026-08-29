@@ -3,7 +3,7 @@ from __future__ import annotations
 import datetime as _dt
 from decimal import Decimal
 
-from pydantic import BaseModel, Field, computed_field
+from pydantic import Field, computed_field
 
 from core.enums import (
     Finishing,
@@ -14,7 +14,7 @@ from core.enums import (
     VisualizationStatus,
 )
 from core.money import piastres_to_egp
-from schemas.common import ORMModel
+from schemas.common import ORMModel, StrictModel
 from schemas.payment_plan import PaymentPlanOut
 
 
@@ -36,7 +36,7 @@ class UnitVisualizationOut(ORMModel):
         return get_storage().public_url(self.object_key) if self.object_key else None
 
 
-class UnitBase(BaseModel):
+class UnitBase(StrictModel):
     unit_number: str = Field(min_length=1, max_length=64)
     property_type: PropertyType
     area: Decimal = Field(gt=0)  # m²
@@ -57,7 +57,7 @@ class UnitCreate(UnitBase):
     pass
 
 
-class UnitUpdate(BaseModel):
+class UnitUpdate(StrictModel):
     property_type: PropertyType | None = None
     area: Decimal | None = Field(default=None, gt=0)
     bedrooms: int | None = Field(default=None, ge=0, le=20)

@@ -1,3 +1,6 @@
+# Functional pipeline. Security scanning (dependency, secret, static,
+# container) lives in `security.yml` so a scanner outage cannot block a
+# functional merge, and vice versa (security spec §95).
 name: CI
 
 on:
@@ -16,7 +19,7 @@ jobs:
       POSTGRES_HOST: localhost
       POSTGRES_PORT: "5432"
       POSTGRES_MAIN_DATABASE: realestate
-      JWT_SECRET: ci-secret
+      JWT_SECRET: ci-secret-that-is-long-enough-for-the-check
       GENERATION_BACKEND: OPENAI
       EMBEDDING_BACKEND: COHERE
 

@@ -1,12 +1,36 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { TextInput, View } from "react-native";
+import { View } from "react-native";
 
 import { EGYPT_LOCATIONS, LEAD_PURPOSES, labelize, type UserPreferencesInput } from "@re/shared";
 
-import { Button, Chip, Heading, Muted, Screen, Text } from "../src/components/ui";
+import { Button, Chip, Field, Heading, Muted, Screen } from "../src/components/ui";
 import { useAuth } from "../src/lib/auth-store";
 import { useSetPreferences } from "../src/hooks/queries";
+
+/** Digits only — the field accepts "1,200,000" and "1.2m" alike. */
+function toNumber(text: string): number | undefined {
+  const digits = text.replace(/[^\d]/g, "");
+  return digits ? Number(digits) : undefined;
+}
+
+/**
+ * Onboarding is one of the few places where a step counter earns its keep:
+ * the questions really are a sequence, and knowing how much is left is what
+ * stops people abandoning halfway.
+ */
+function Progress({ step, total }: { step: number; total: number }) {
+  return (
+    <View className="flex-row gap-1.5" accessibilityLabel={`Step ${step + 1} of ${total}`}>
+      {Array.from({ length: total }).map((_, i) => (
+        <View
+          key={i}
+          className={`h-1 flex-1 rounded-pill ${i <= step ? "bg-brand-600" : "bg-surface-200"}`}
+        />
+      ))}
+    </View>
+  );
+}
 
 export default function Onboarding() {
   const authed = useAuth((s) => s.status === "authed");
@@ -28,7 +52,7 @@ export default function Onboarding() {
     {
       title: "How can we help you?",
       body: (
-        <View className="gap-2">
+        <View className="flex-row flex-wrap gap-2">
           {LEAD_PURPOSES.map((p) => (
             <Chip
               key={p}
@@ -43,18 +67,25 @@ export default function Onboarding() {
     {
       title: "What's your approximate budget?",
       body: (
-        <View className="gap-3">
+        <View className="gap-4">
           <Field
             label="Total budget (EGP)"
-            onChange={(v) => setPrefs((s) => ({ ...s, budget: v }))}
+            placeholder="Optional"
+            keyboardType="numeric"
+            onChangeText={(t) => setPrefs((s) => ({ ...s, budget: toNumber(t) }))}
           />
           <Field
             label="Down payment (EGP)"
-            onChange={(v) => setPrefs((s) => ({ ...s, down_payment: v }))}
+            placeholder="Optional"
+            keyboardType="numeric"
+            onChangeText={(t) => setPrefs((s) => ({ ...s, down_payment: toNumber(t) }))}
           />
           <Field
             label="Monthly payment (EGP)"
-            onChange={(v) => setPrefs((s) => ({ ...s, monthly_budget: v }))}
+            placeholder="Optional"
+            hint="Helps us match you to a payment plan."
+            keyboardType="numeric"
+            onChangeText={(t) => setPrefs((s) => ({ ...s, monthly_budget: toNumber(t) }))}
           />
         </View>
       ),
@@ -92,38 +123,37 @@ export default function Onboarding() {
 
   return (
     <Screen>
-      <Muted>
+      <Progress step={step} total={steps.length} />
+      <Muted className="mt-3">
         Step {step + 1} of {steps.length}
       </Muted>
-      <Heading className="mt-2">{current.title}</Heading>
+      <Heading className="mt-1">{current.title}</Heading>
       <View className="mt-6">{current.body}</View>
 
       <View className="mt-8 flex-row gap-2">
         {step > 0 && (
-          <Button label="Back" variant="ghost" className="flex-1" onPress={() => setStep((s) => s - 1)} />
+          <Button
+            label="Back"
+            variant="secondary"
+            className="flex-1"
+            onPress={() => setStep((s) => s - 1)}
+          />
         )}
         <Button
           label={last ? "Get started" : "Next"}
-          className="flex-1"
+          size="lg"
+          className="flex-[1.6]"
           loading={save.isPending}
+          haptic={last ? "press" : "tap"}
           onPress={() => (last ? void finish() : setStep((s) => s + 1))}
         />
       </View>
-      <Button label="Skip" variant="ghost" className="mt-2" onPress={() => router.replace("/(tabs)")} />
-    </Screen>
-  );
-}
-
-function Field({ label, onChange }: { label: string; onChange: (v: number | undefined) => void }) {
-  return (
-    <View>
-      <Text className="mb-1 text-xs font-semibold uppercase text-ink-400">{label}</Text>
-      <TextInput
-        keyboardType="numeric"
-        placeholder="Optional"
-        onChangeText={(t) => onChange(t ? Number(t.replace(/[^\d]/g, "")) : undefined)}
-        className="rounded-lg bg-surface-100 px-4 py-3 text-ink-800"
+      <Button
+        label="Skip for now"
+        variant="ghost"
+        className="mt-2"
+        onPress={() => router.replace("/(tabs)")}
       />
-    </View>
+    </Screen>
   );
 }

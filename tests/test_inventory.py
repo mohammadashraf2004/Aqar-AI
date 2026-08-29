@@ -89,8 +89,10 @@ async def test_cannot_touch_another_developers_project(api, developer_ctx):
         headers=other["headers"],
         json={"unit_number": "X", "property_type": "apartment", "area": "100", "price": "1"},
     )
-    # project pid belongs to ctx, not `other` -> 403 (ownership) not 404
-    assert r.status_code in (403, 404)
+    # pid belongs to ctx, not `other`. 404, not 403: a different status for
+    # "exists but not yours" would let one developer enumerate another's
+    # project ids (§14).
+    assert r.status_code == 404
 
 
 CSV = """unit_number,type,area,bedrooms,price,status,finishing,delivery

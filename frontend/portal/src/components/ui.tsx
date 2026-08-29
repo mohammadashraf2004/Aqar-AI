@@ -19,7 +19,7 @@ export function Card({
 }) {
   return (
     <div
-      className={`rounded-lg border border-surface-200 bg-white shadow-xs ${padded ? "p-5" : ""} ${className}`}
+      className={`rounded-xl border border-surface-200 bg-white shadow-sm ${padded ? "p-5" : ""} ${className}`}
     >
       {children}
     </div>
@@ -51,15 +51,18 @@ export function PageHeader({
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md";
 
+// Primary carries the brand ramp and a teal-tinted shadow — the same "lit, not
+// pasted on" treatment mobile gets from `glow()`. Hover swaps the gradient for
+// a flat dark stop so the press state still reads on a coloured surface.
 const VARIANT: Record<Variant, string> = {
-  primary: "bg-brand-700 text-white hover:bg-brand-800 active:bg-brand-900 shadow-xs",
+  primary: "bg-brand text-white shadow-brand hover:bg-none hover:bg-brand-800 active:bg-none active:bg-brand-900",
   secondary: "bg-surface-100 text-ink-800 hover:bg-surface-200 active:bg-surface-300",
   ghost: "border border-surface-200 text-ink-700 hover:bg-surface-50 active:bg-surface-100",
   danger: "bg-danger-600 text-white hover:bg-danger-700 active:bg-danger-700 shadow-xs",
 };
 const SIZE: Record<Size, string> = {
-  sm: "h-9 px-3 text-xs gap-1.5",
-  md: "h-11 px-4 text-sm gap-2",
+  sm: "h-9 px-3.5 text-xs gap-1.5",
+  md: "h-11 px-5 text-sm gap-2",
 };
 
 export function Button({
@@ -83,7 +86,7 @@ export function Button({
       {...rest}
       disabled={disabled}
       aria-busy={loading || undefined}
-      className={`inline-flex cursor-pointer items-center justify-center rounded-sm font-semibold transition-colors duration-150 ease-standard disabled:pointer-events-none disabled:opacity-50 ${VARIANT[variant]} ${SIZE[size]} ${className}`}
+      className={`inline-flex cursor-pointer items-center justify-center rounded-pill font-semibold transition-colors duration-150 ease-standard disabled:pointer-events-none disabled:opacity-50 ${VARIANT[variant]} ${SIZE[size]} ${className}`}
     >
       {loading ? (
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -98,7 +101,7 @@ export function Button({
 /* ── Form controls ───────────────────────────────────────────────────────── */
 
 const FIELD =
-  "w-full rounded-sm border bg-surface-50 px-3 py-2.5 text-sm text-ink-800 outline-none transition-colors duration-150 placeholder:text-ink-400 focus:border-brand-600 focus:bg-white disabled:opacity-60";
+  "w-full rounded-md border bg-surface-50 px-3 py-2.5 text-sm text-ink-800 outline-none transition-colors duration-150 placeholder:text-ink-400 focus:border-brand-600 focus:bg-white disabled:opacity-60";
 
 export function Input({
   label,
@@ -191,7 +194,7 @@ export function Badge({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-xs px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${TONE[tone]}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-pill px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${TONE[tone]}`}
     >
       {Icon && <Icon className="h-3 w-3" aria-hidden />}
       {children}
@@ -276,7 +279,7 @@ export function StatCard({
           {hint && <p className="mt-2 text-xs text-ink-400">{hint}</p>}
         </div>
         {Icon && (
-          <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-sm ${ring}`}>
+          <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md ${ring}`}>
             <Icon className="h-5 w-5" strokeWidth={2} aria-hidden />
           </span>
         )}

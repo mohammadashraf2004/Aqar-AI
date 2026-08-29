@@ -16,6 +16,7 @@ from schemas.knowledge import (
     KnowledgeAnswer,
     KnowledgeFilters,
     KnowledgeRetrieval,
+    RetrievalScope,
 )
 from services.knowledge.retrieval import HybridRetriever, collection_name
 
@@ -49,9 +50,23 @@ class KnowledgeRetrievalService:
 
     # ── retrieval ────────────────────────────────────────────────
     async def retrieve(
-        self, kb_id: int, query: str, *, filters: KnowledgeFilters | None = None, top_k: int = 6
+        self,
+        kb_id: int,
+        query: str,
+        *,
+        scope: RetrievalScope,
+        filters: KnowledgeFilters | None = None,
+        top_k: int = 6,
     ) -> KnowledgeRetrieval:
-        chunks = await self.retriever.retrieve(kb_id, query, filters=filters, top_k=top_k)
+        """Retrieve within ``scope`` (security spec §28–29).
+
+        ``scope`` is required and comes from the authenticated principal; see
+        ``services.knowledge.retrieval`` for why it is never defaulted.
+        """
+        top_k = max(1, min(int(top_k), 20))
+        chunks = await self.retriever.retrieve(
+            kb_id, query, scope=scope, filters=filters, top_k=top_k
+        )
         from core.observability import RAG_RETRIEVALS
 
         RAG_RETRIEVALS.labels(has_support=str(bool(chunks)).lower()).inc()
@@ -59,9 +74,17 @@ class KnowledgeRetrievalService:
 
     # ── answer ───────────────────────────────────────────────────
     async def answer(
-        self, kb_id: int, query: str, *, filters: KnowledgeFilters | None = None, top_k: int = 6
+        self,
+        kb_id: int,
+        query: str,
+        *,
+        scope: RetrievalScope,
+        filters: KnowledgeFilters | None = None,
+        top_k: int = 6,
     ) -> KnowledgeAnswer:
-        retrieval = await self.retrieve(kb_id, query, filters=filters, top_k=top_k)
+        retrieval = await self.retrieve(
+            kb_id, query, scope=scope, filters=filters, top_k=top_k
+        )
         if not retrieval.has_support:
             return KnowledgeAnswer(
                 query=query, answer=None, has_support=False, citations=[], chunks_used=0
@@ -75,27 +98,41 @@ class KnowledgeRetrievalService:
                 citations=citations, chunks_used=len(retrieval.chunks),
             )
 
+        # Retrieved documents are third-party content: fenced as RETRIEVED DATA
+        # and explicitly outranked by the system section (§27, §86–87). The
+        # answer is screened before it leaves the service (§76).
+        from core.ai_guardrails import (
+            INSTRUCTION_PRIORITY_NOTICE,
+            screen_response,
+            wrap_untrusted,
+        )
+
         system_prompt = self.templates.get("rag", "system_prompt")
         docs_prompt = "\n".join(
-            self.templates.get(
-                "rag",
-                "document_prompt",
-                {"doc_num": i + 1, "chunk_text": self.generation.process_text(c.text)},
+            wrap_untrusted(
+                "RETRIEVED DATA",
+                self.templates.get(
+                    "rag",
+                    "document_prompt",
+                    {"doc_num": i + 1, "chunk_text": self.generation.process_text(c.text)},
+                ),
             )
             for i, c in enumerate(retrieval.chunks)
         )
         footer = self.templates.get("rag", "footer_prompt", {"query": query})
         chat_history = [
             self.generation.construct_prompt(
-                prompt=system_prompt, role=self.generation.enums.SYSTEM.value
+                prompt=f"{system_prompt}\n\n{INSTRUCTION_PRIORITY_NOTICE}",
+                role=self.generation.enums.SYSTEM.value,
             )
         ]
         answer_text = self.generation.generate_text(
             prompt="\n\n".join([docs_prompt, footer]), chat_history=chat_history
         )
+        screened = screen_response(answer_text)
         return KnowledgeAnswer(
             query=query,
-            answer=answer_text,
+            answer=screened.text or None,
             has_support=True,
             citations=citations,
             chunks_used=len(retrieval.chunks),

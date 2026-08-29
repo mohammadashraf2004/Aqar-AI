@@ -48,7 +48,7 @@ def test_langsmith_off_by_default(monkeypatch):
 
 @pytest.mark.db
 @pytest.mark.anyio
-async def test_tool_call_path_increments_counter(api, developer_ctx):
+async def test_tool_call_path_increments_counter(api, developer_ctx, monkeypatch):
     from core.observability import TOOL_CALLS
 
     ctx = developer_ctx
@@ -65,8 +65,27 @@ async def test_tool_call_path_increments_counter(api, developer_ctx):
     )
 
     before = TOOL_CALLS.labels(tool="search_units", status="ok")._value.get()
+
+    # The voice bridge only serves sessions that were actually minted (§80).
+    import services.voice.service as vs
+    from voice.gemini_live import EphemeralToken
+
+    monkeypatch.setattr(
+        vs, "mint_ephemeral_token",
+        lambda **kw: EphemeralToken(
+            token="tok", expires_at="2099-01-01T00:00:00+00:00",
+            model="m", session_id=kw["session_id"],
+        ),
+    )
+    assert (
+        await api.post(
+            "/api/v1/voice/token", headers=ctx["headers"], json={"session_id": "m1"}
+        )
+    ).status_code == 200
+
     r = await api.post(
         "/api/v1/voice/tool-call",
+        headers=ctx["headers"],
         json={"session_id": "m1", "name": "search_units", "args": {"bedrooms": 3}},
     )
     assert r.status_code == 200

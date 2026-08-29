@@ -7,7 +7,7 @@ from enum import Enum
 from pydantic import BaseModel, Field, model_validator
 
 from core.enums import Finishing, PropertyType, UnitStatus
-from schemas.common import ORMModel
+from schemas.common import ORMModel, StrictModel
 from schemas.unit import UnitOut
 
 
@@ -22,7 +22,7 @@ class UnitSort(str, Enum):
     DISTANCE = "distance"
 
 
-class UnitSearchRequest(BaseModel):
+class UnitSearchRequest(StrictModel):
     query: str | None = Field(default=None, description="free-text keywords (Arabic/English)")
 
     city: str | None = None
@@ -49,6 +49,10 @@ class UnitSearchRequest(BaseModel):
     developer_id: int | None = None
     project_id: int | None = None
     statuses: list[UnitStatus] = Field(default_factory=lambda: [UnitStatus.AVAILABLE])
+    # NB: there is deliberately no "include hidden units" field here. Anything
+    # declared on a request model is something a client can send; the flag is a
+    # keyword argument to ``PropertySearchService.search_units`` instead, so
+    # only a caller that has already established ownership can pass it (§13).
 
     sort: UnitSort | None = None
     limit: int = Field(default=20, ge=1, le=100)

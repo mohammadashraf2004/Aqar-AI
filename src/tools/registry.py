@@ -6,7 +6,14 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from tools import finance_tools, investment_tools, lead_tools, property_tools, rag_tools
-from tools.context import ToolContext
+from tools.context import ToolBudgetExceededError, ToolContext
+from tools.policy import (
+    ToolAccess,
+    ToolArgumentError,
+    ToolAuthorizationError,
+    authorize,
+    validate_arguments,
+)
 
 ToolFn = Callable[..., Awaitable[dict]]
 
@@ -18,6 +25,9 @@ class ToolSpec:
     description: str
     parameters: dict  # JSON-schema "properties" object
     required: tuple[str, ...] = ()
+    # Minimum principal required to invoke this tool (security spec §24).
+    # Enforced by ``call_tool``, never by the model.
+    access: ToolAccess = ToolAccess.PUBLIC
 
     def json_schema(self) -> dict:
         return {
@@ -119,7 +129,8 @@ SPECS: dict[str, ToolSpec] = {
                      "selected_units": _ARR_I,
                      "selected_projects": _ARR_I,
                      "buying_timeline": {"type": _S},
-                 }),
+                 },
+                 access=ToolAccess.AUTHENTICATED),
         ToolSpec("request_viewing", lead_tools.request_viewing,
                  "Request a property viewing with the developer's sales team.",
                  {
@@ -128,30 +139,89 @@ SPECS: dict[str, ToolSpec] = {
                      "preferred_slots": _ARR_S,
                      "contact_name": {"type": _S},
                      "contact_phone": {"type": _S},
-                 }),
+                 },
+                 access=ToolAccess.AUTHENTICATED),
         ToolSpec("save_unit", lead_tools.save_unit,
                  "Save a unit to the signed-in user's shortlist.",
-                 {"unit_id": {"type": _I}}, ("unit_id",)),
+                 {"unit_id": {"type": _I}}, ("unit_id",),
+                 access=ToolAccess.AUTHENTICATED),
     ]
 }
 
 
 async def call_tool(name: str, ctx: ToolContext, **kwargs) -> dict:
+    """Dispatch a tool call from an agent or from Gemini Live.
+
+    The order matters and is the whole security story of §24–25:
+
+    1. **Budget** — a turn gets a fixed number of tool calls (§22–23), so a
+       looping agent stops on its own rather than on a timeout.
+    2. **Authorization** — checked against the authenticated principal on the
+       context. An unknown tool name is refused the same way, so probing the
+       registry tells a caller nothing.
+    3. **Argument validation** — model-chosen arguments are validated and
+       clamped exactly like an untrusted request body.
+
+    Only then does the implementation run — and it still performs its own
+    ownership checks, because defence in depth is the point (§112).
+    """
+    from core.audit import AI_TOOL_DENIED, log_security_event
     from core.observability import observe_tool
 
     spec = SPECS.get(name)
     if spec is None:
+        log_security_event(AI_TOOL_DENIED, tool=name, reason="unknown_tool")
         return {"error": f"unknown tool {name!r}"}
+
+    try:
+        ctx.consume_call()
+    except ToolBudgetExceededError as exc:
+        log_security_event(AI_TOOL_DENIED, tool=name, reason="budget_exhausted")
+        return {"error": str(exc)}
+
+    try:
+        authorize(name, spec.access, ctx.principal)
+    except ToolAuthorizationError as exc:
+        log_security_event(
+            AI_TOOL_DENIED,
+            tool=name,
+            reason="unauthorized",
+            required=spec.access.value,
+            user_id=ctx.principal.user_id,
+        )
+        return {"error": str(exc)}
+
+    try:
+        args = validate_arguments(name, spec.parameters, spec.required, kwargs)
+    except ToolArgumentError as exc:
+        log_security_event(AI_TOOL_DENIED, tool=name, reason="bad_arguments")
+        return {"error": str(exc)}
+
     try:
         with observe_tool(name):
-            return await spec.fn(ctx, **kwargs)
+            return await spec.fn(ctx, **args)
     except TypeError as exc:
         return {"error": f"bad arguments for {name}: {exc}"}
 
 
-def gemini_declarations() -> list[dict]:
-    """Function declarations for the Gemini Live session (Phase 9)."""
-    return [
-        {"name": s.name, "description": s.description, "parameters": s.json_schema()}
-        for s in SPECS.values()
-    ]
+def gemini_declarations(principal=None) -> list[dict]:
+    """Function declarations for the Gemini Live session.
+
+    Filtered by what ``principal`` is allowed to call, so the model is never
+    told about a tool it would only be refused for (§24, §31). Withholding the
+    declaration is a usability measure, not the control — ``call_tool``
+    re-checks every invocation.
+    """
+    from tools.context import Principal
+
+    principal = principal or Principal.anonymous()
+    out = []
+    for spec in SPECS.values():
+        try:
+            authorize(spec.name, spec.access, principal)
+        except ToolAuthorizationError:
+            continue
+        out.append(
+            {"name": spec.name, "description": spec.description, "parameters": spec.json_schema()}
+        )
+    return out
