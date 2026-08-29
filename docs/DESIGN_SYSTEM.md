@@ -64,6 +64,17 @@ of it. Navy is the same distance from teal in hue while sharing its coolness
 and low saturation, and it lets `gradient.ai` land on `brand.500`, tying the
 assistant into the brand instead of holding it apart.
 
+**The orb answers your voice.** The voice orb is not a circle — it is a blob
+whose rim is a circle modulated by three sine harmonics turning at different
+speeds, with the amplitude tied to the microphone level. A shape that only
+scaled read as a progress spinner; a rim that ripples when you speak and
+settles when you stop is what proves the microphone is actually open, and it
+reads from across a room. The level is run through an envelope follower first
+(fast attack, slow release) — raw RMS bound straight to a shape looks like a
+fault, not a voice. The path is rebuilt per frame in a Reanimated worklet, so
+it never competes with React for the main thread; `WaveOrb.test.ts` pins the
+geometry, including that the loudest crests still fit inside their canvas.
+
 **Whose turn it is, in colour.** On the voice screen the two live states take
 the two ends of the palette — `brand` while it listens to you, `ai` navy while
 it speaks — because they have to be told apart at a glance from across a room.

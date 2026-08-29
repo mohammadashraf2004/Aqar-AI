@@ -3,8 +3,6 @@ import { router } from "expo-router";
 import { Mic, MicOff, PhoneOff, Sparkles, Square, X } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Animated,
-  Easing,
   FlatList,
   Pressable,
   ScrollView,
@@ -19,6 +17,7 @@ import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { colors } from "@re/shared";
 
 import { Touchable } from "../src/components/native";
+import { WaveOrb, useAudioLevel } from "../src/components/WaveOrb";
 import {
   PropertyCardCompact,
   RAIL_CARD_WIDTH,
@@ -111,8 +110,6 @@ const ORB: Record<
  * under the home indicator) and left a hole on the tall ones. Clamped so it
  * never becomes a dot on a small screen or a beach ball on a tablet.
  */
-const HALO_MAX = 1.5;
-
 function orbSize(height: number): number {
   return Math.round(Math.min(156, Math.max(104, height * 0.17)));
 }
@@ -163,44 +160,6 @@ const PROMPTS = [
   "“Show me 3-bedroom units with a 3D tour”",
 ];
 
-/**
- * One expanding ring. Two of these, offset in time, read as sonar — the
- * ordinary vocabulary for "a microphone is open" — without needing a library.
- */
-function Halo({
-  progress,
-  color,
-  size,
-  delayed = false,
-}: {
-  progress: Animated.Value;
-  color: string;
-  size: number;
-  delayed?: boolean;
-}) {
-  // The second ring reads the same driver half a cycle out of phase, so one
-  // animation powers both and they can never drift apart.
-  const shifted = delayed
-    ? Animated.modulo(Animated.add(progress, 0.5), 1)
-    : progress;
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={{
-        position: "absolute",
-        height: size,
-        width: size,
-        borderRadius: 999,
-        backgroundColor: color,
-        transform: [
-          { scale: shifted.interpolate({ inputRange: [0, 1], outputRange: [1, HALO_MAX] }) },
-        ],
-        opacity: shifted.interpolate({ inputRange: [0, 1], outputRange: [0.75, 0] }),
-      }}
-    />
-  );
-}
-
 export default function VoiceScreen() {
   const { height } = useWindowDimensions();
   // Not `SafeAreaView`: this screen is a native modal, where the provider
@@ -218,9 +177,9 @@ export default function VoiceScreen() {
   const sessionRef = useRef<VoiceSession | null>(null);
   const scroller = useRef<ScrollView>(null);
 
-  // `useAnimatedValue` only exists in RN 0.77+; this project is on 0.76.
-  const pulse = useRef(new Animated.Value(0)).current;
-  const level = useRef(new Animated.Value(0)).current;
+  // The orb's rim is driven by this; `push` is the envelope follower that
+  // turns jumpy RMS frames into motion worth watching. See `WaveOrb`.
+  const { level, push: pushLevel } = useAudioLevel();
   const live = state === "listening" || state === "speaking";
   const connected = state !== "idle" && state !== "error";
 
@@ -231,26 +190,6 @@ export default function VoiceScreen() {
       .catch(() => setEnabled(false));
     return () => sessionRef.current?.stop();
   }, []);
-
-  // Sonar while the mic or speaker is live. The loop stops when inactive, so a
-  // still screen costs nothing.
-  useEffect(() => {
-    if (!live) {
-      pulse.stopAnimation();
-      pulse.setValue(0);
-      return;
-    }
-    const loop = Animated.loop(
-      Animated.timing(pulse, {
-        toValue: 1,
-        duration: 2200,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      }),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [live, pulse]);
 
   useEffect(() => {
     scroller.current?.scrollToEnd({ animated: true });
@@ -300,7 +239,7 @@ export default function VoiceScreen() {
       // Driven off the audio thread's own frames, so the orb swells with the
       // actual voice. Not native-driven: the value comes from JS either way,
       // and animating it natively would only add a frame of latency.
-      onLevel: (v) => level.setValue(v),
+      onLevel: pushLevel,
       onError: (message) => {
         setNotice(message);
         setState("error");
@@ -335,14 +274,6 @@ export default function VoiceScreen() {
     sessionRef.current?.stop();
     router.back();
   }
-
-  // Loud speech should read as a bigger orb, but only just — a control that
-  // jumps 40% on every syllable is noise, not feedback.
-  const orbScale = level.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1.09],
-    extrapolate: "clamp",
-  });
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.ink[900] }}>
@@ -410,48 +341,20 @@ export default function VoiceScreen() {
 
         {/* ── Orb ── */}
         <View className="items-center gap-4 px-6 pb-5 pt-6">
-          <View
-            style={{
-              height: orb * HALO_MAX,
-              width: orb * HALO_MAX,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
+          <Pressable
+            onPress={onOrbPress}
+            // Style by value only. NativeWind's interop drops a function
+            // `style` outright when the element also carries a `className`.
+            cssInterop={false}
+            style={({ pressed }) => ({ opacity: pressed ? 0.9 : 1 })}
+            accessibilityRole="button"
+            accessibilityLabel={
+              state === "speaking" ? "Interrupt the assistant" : "Start voice assistant"
+            }
+            accessibilityState={{ busy: state === "connecting" || state === "thinking" }}
           >
-            {live && (
-              <>
-                <Halo progress={pulse} color={look.ring} size={orb} />
-                <Halo progress={pulse} color={look.ring} size={orb} delayed />
-              </>
-            )}
-            <Animated.View style={{ transform: [{ scale: orbScale }] }}>
-              <Pressable
-                onPress={onOrbPress}
-                // Style by value only. NativeWind's interop drops a function
-                // `style` outright when the element also carries a `className`,
-                // and the colour here *is* the state.
-                cssInterop={false}
-                style={({ pressed }) => ({
-                  height: orb,
-                  width: orb,
-                  borderRadius: 999,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  overflow: "hidden",
-                  opacity: pressed ? 0.9 : 1,
-                })}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  state === "speaking" ? "Interrupt the assistant" : "Start voice assistant"
-                }
-                accessibilityState={{ busy: state === "connecting" || state === "thinking" }}
-              >
-                <LinearGradient
-                  colors={look.ramp}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={StyleSheet.absoluteFill}
-                />
+            <WaveOrb size={orb} ramp={look.ramp} level={level} aura={live}>
+              <View pointerEvents="none" style={StyleSheet.absoluteFill} className="items-center justify-center">
                 {state === "speaking" ? (
                   <Square
                     size={Math.round(orb * 0.24)}
@@ -464,9 +367,9 @@ export default function VoiceScreen() {
                 ) : (
                   <Mic size={Math.round(orb * 0.31)} color="#FFFFFF" strokeWidth={1.75} />
                 )}
-              </Pressable>
-            </Animated.View>
-          </View>
+              </View>
+            </WaveOrb>
+          </Pressable>
 
           <View className="items-center gap-2">
             <RNText className="text-center font-bold text-2xl tracking-tight text-white">
