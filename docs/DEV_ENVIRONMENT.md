@@ -349,6 +349,58 @@ exist purely to guarantee that, and deleting them re-breaks things:
 That second one is the general trap: *Metro resolving fine is not evidence the
 tree is right.* Jest and `tsc` are stricter, and they are where you'll see it.
 
+### NativeWind's interop drops a **function** `style` on `Pressable`
+
+The single highest-value gotcha in this repo, and it is broader than it first
+looked. NativeWind wraps RN components so `className` can work
+(`react-native-css-interop`'s `interopComponents` map). When that wrapper merges
+styles it walks objects and arrays only — see `collectInlineRules` in
+`react-native-css-interop/dist/runtime/native/native-interop.js`, which handles
+`Array.isArray(target)` and then object targets, and has no branch for a
+function. So on a `Pressable` carrying **both** a `className` and the
+`({ pressed }) => ({…})` style form you need for press feedback, the entire
+inline style object is thrown away — not just its `backgroundColor`.
+
+An earlier version of this note said only `backgroundColor` was lost. That is
+what it looks like on a small element, but the loss is total, and the rest of it
+is what actually disfigured the app:
+
+| Component | What the dropped style held | How it shipped |
+|---|---|---|
+| `Button` | `height`, `paddingHorizontal`, `borderRadius` | square slab hugging its label, no padding — see the Profile "Sign in" |
+| `IconButton` | `width`, `height`, `borderRadius` | icon-sized square, misaligned with the composer |
+| `Chip` | `borderRadius: 999`, `minHeight`, padding | rectangles instead of pills, app-wide |
+| `Segmented` | selected `backgroundColor` | the selected segment had no pill at all |
+| voice orb / home search pill | `backgroundColor` | invisible: white on white |
+
+Nothing errors, and layout classes on the *same* element still apply, so the
+result reads as a design that was never finished rather than as a bug.
+
+The escape hatch is a per-element prop, read in css-interop's `wrap-jsx`:
+
+```tsx
+<Pressable cssInterop={false} style={({ pressed }) => ({ backgroundColor: c })} />
+```
+
+**The rule: on a Pressable, style by value or style by class — never both.**
+`Touchable` (`src/components/native.tsx`), `Button`, `IconButton` and `Chip`
+therefore hard-code `cssInterop={false}` and describe themselves entirely in
+style objects; `Touchable` no longer accepts a `className` at all, so the
+mistake cannot be reintroduced from a call site.
+
+### An elevated `Pressable` on Android tints its own background
+
+Related, and it survives the fix above. A `Pressable` that carries **both**
+`android_ripple` and an `elevation` composites its ripple layer over its own
+background: the home search field measured `#F4F4F5` where `surface-0`
+(`#FFFFFF`) was asked for, under a square shadow that ignored its `999` radius.
+A plain elevated `View` (Explore's search field) and a non-elevated Pressable
+(`Chip`) both render correctly, which is how the pair was isolated.
+
+Split the two roles, the way `Button` already does — outer `View` owns
+`backgroundColor` + `borderRadius` + `elevation`, inner `Touchable` owns the
+press and clips with `overflow: "hidden"`.
+
 ### npm leaves stale nested copies behind
 
 Every version change above needed the same manual cleanup, because `npm install`

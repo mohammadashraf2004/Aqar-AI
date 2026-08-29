@@ -9,11 +9,15 @@ jest.mock("@google/genai", () => ({
 
 jest.mock("../live-config", () => ({ buildLiveConfig: () => ({}) }));
 
-const mockState = { audioSupported: true };
+const mockState = { audioSupported: true, micGranted: true };
 jest.mock("../audio", () => ({
   isAudioSupported: () => mockState.audioSupported,
+  unsupportedReason: () =>
+    mockState.audioSupported ? null : "Voice needs the development build of the app.",
+  ensureMicPermission: () => Promise.resolve(mockState.micGranted),
   MicCapture: class {
     start = jest.fn().mockResolvedValue(undefined);
+    setMuted = jest.fn();
     stop = jest.fn();
   },
   PcmPlayer: class {
@@ -65,6 +69,7 @@ function callbacks(): VoiceCallbacks & { states: string[] } {
 beforeEach(() => {
   jest.clearAllMocks();
   mockState.audioSupported = true;
+  mockState.micGranted = true;
   voice.config.mockResolvedValue({ enabled: true });
 });
 
@@ -80,13 +85,26 @@ describe("createVoiceSession", () => {
     expect(voice.token).not.toHaveBeenCalled();
   });
 
-  it("errors out when the device has no Web Audio support", async () => {
+  it("errors out when the device has no audio backend", async () => {
     mockState.audioSupported = false;
     const cb = callbacks();
 
     await createVoiceSession("sess", "ar", cb).start();
 
-    expect(cb.onError).toHaveBeenCalledWith(expect.stringMatching(/web app/i));
+    expect(cb.onError).toHaveBeenCalledWith(expect.stringMatching(/development build/i));
+    expect(voice.token).not.toHaveBeenCalled();
+  });
+
+  // A token mint opens a billable upstream session, so a declined microphone
+  // must stop the flow *before* the request goes out.
+  it("does not mint a token when the microphone is denied", async () => {
+    mockState.micGranted = false;
+    const cb = callbacks();
+
+    await createVoiceSession("sess", "ar", cb).start();
+
+    expect(cb.onError).toHaveBeenCalledWith(expect.stringMatching(/microphone/i));
+    expect(cb.states).toContain("error");
     expect(voice.token).not.toHaveBeenCalled();
   });
 

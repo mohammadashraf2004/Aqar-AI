@@ -1,8 +1,19 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { Mic, Square, X } from "lucide-react-native";
+import { Mic, MicOff, PhoneOff, Sparkles, Square, X } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, FlatList, Pressable, ScrollView, View } from "react-native";
+import {
+  Animated,
+  Easing,
+  FlatList,
+  Pressable,
+  ScrollView,
+  Text as RNText,
+  View,
+  type ViewStyle,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 
 import { colors } from "@re/shared";
 
@@ -12,46 +23,171 @@ import {
   RAIL_CARD_WIDTH,
   type CardData,
 } from "../src/components/property";
-import { Display, Muted, Text } from "../src/components/ui";
 import { api } from "../src/lib/api";
 import { useAuth } from "../src/lib/auth-store";
 import { voiceToolCards } from "../src/lib/chat";
 import { haptic } from "../src/lib/haptics";
 import { useConversation } from "../src/lib/session";
+import { gradient } from "../src/lib/theme";
 import { createVoiceSession, type VoiceSession, type VoiceState } from "../src/lib/voice-session";
 
 type Line = { role: "user" | "assistant"; text: string };
 
-/** Orb appearance per state — colour + label carry the state, never colour alone. */
-const ORB: Record<VoiceState, { bg: string; ring: string; label: string; hint?: string }> = {
-  idle: { bg: colors.ink[900], ring: "rgba(11,18,32,0.10)", label: "Tap to start" },
-  connecting: { bg: colors.ink[700], ring: "rgba(30,41,59,0.12)", label: "Connecting…" },
+/**
+ * Voice is the one screen that goes dark.
+ *
+ * Everywhere else the app is white documents inside teal chrome. Here the
+ * chrome *is* the screen: an ink backdrop lit by a violet bloom, because
+ * violet means "this is the AI" throughout the product and this is the most
+ * AI thing in it. Dark also earns its keep functionally — hands-free means the
+ * user is often not looking, and when they do look it is often at night, and a
+ * glowing orb on ink is legible at a glance in a way a black disc on white
+ * never was.
+ */
+
+/**
+ * Orb appearance per state.
+ *
+ * `ramp` is the fill, `ring` the halo. Colour never carries the state alone —
+ * `label` says it in words and the haptics say it through touch.
+ */
+const ORB: Record<
+  VoiceState,
+  { ramp: readonly [string, string]; ring: string; label: string; hint?: string }
+> = {
+  idle: {
+    ramp: gradient.ai,
+    ring: "rgba(139,92,246,0.22)",
+    label: "Tap to talk",
+    hint: "Ask about budget, area, bedrooms or payment plans",
+  },
+  connecting: {
+    ramp: [colors.ink[700], colors.ink[600]],
+    ring: "rgba(148,163,184,0.18)",
+    label: "Connecting…",
+  },
   listening: {
-    bg: colors.ai[600],
-    ring: "rgba(124,58,237,0.16)",
+    ramp: gradient.ai,
+    ring: "rgba(139,92,246,0.30)",
     label: "Listening",
     hint: "Speak naturally — Arabic or English",
   },
-  thinking: { bg: colors.accent[700], ring: "rgba(3,105,161,0.16)", label: "Thinking…" },
-  speaking: {
-    bg: colors.brand[700],
-    ring: "rgba(15,118,110,0.16)",
-    label: "Speaking",
-    hint: "Tap to interrupt",
+  thinking: {
+    ramp: [colors.accent[700], colors.accent[500]],
+    ring: "rgba(14,165,233,0.26)",
+    label: "Searching inventory…",
   },
-  error: { bg: colors.danger[600], ring: "rgba(220,38,38,0.14)", label: "Something went wrong" },
+  speaking: {
+    ramp: gradient.brand,
+    ring: "rgba(20,184,166,0.28)",
+    label: "Speaking",
+    hint: "Tap the orb to interrupt",
+  },
+  error: {
+    ramp: [colors.danger[700], colors.danger[500]],
+    ring: "rgba(239,68,68,0.24)",
+    label: "Something went wrong",
+    hint: "Tap to try again",
+  },
   reconnecting: {
-    bg: colors.warning[600],
-    ring: "rgba(217,119,6,0.16)",
+    ramp: [colors.warning[700], colors.warning[500]],
+    ring: "rgba(245,158,11,0.24)",
     label: "Reconnecting…",
   },
 };
+
+const ORB_SIZE = 148;
+const HALO_MAX = 1.5;
+
+/**
+ * A soft radial glow.
+ *
+ * A plain `View` with a border radius and 25% opacity gives a *hard-edged*
+ * disc — on a dark screen that reads as a stray purple circle, not as light.
+ * SVG is the only way to get a real falloff here (`expo-linear-gradient` is
+ * linear-only, and blurring a view costs GPU on every frame). Each instance
+ * needs its own gradient `id`; two `<Defs>` sharing one would collide.
+ */
+function Bloom({
+  id,
+  color,
+  size,
+  style,
+}: {
+  id: string;
+  color: string;
+  size: number;
+  style: ViewStyle;
+}) {
+  return (
+    <Svg
+      width={size}
+      height={size}
+      pointerEvents="none"
+      style={[{ position: "absolute" }, style]}
+    >
+      <Defs>
+        <RadialGradient id={id} cx="50%" cy="50%" r="50%">
+          <Stop offset="0%" stopColor={color} stopOpacity={0.42} />
+          <Stop offset="55%" stopColor={color} stopOpacity={0.13} />
+          <Stop offset="100%" stopColor={color} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Rect width={size} height={size} fill={`url(#${id})`} />
+    </Svg>
+  );
+}
+
+/** What to say when there is nothing to say yet. */
+const PROMPTS = [
+  "“Apartment in New Cairo under 10 million”",
+  "“What can I get for 50 thousand a month?”",
+  "“Show me 3-bedroom units with a 3D tour”",
+];
+
+/**
+ * One expanding ring. Two of these, offset in time, read as sonar — the
+ * ordinary vocabulary for "a microphone is open" — without needing a library.
+ */
+function Halo({
+  progress,
+  color,
+  delayed = false,
+}: {
+  progress: Animated.Value;
+  color: string;
+  delayed?: boolean;
+}) {
+  // The second ring reads the same driver half a cycle out of phase, so one
+  // animation powers both and they can never drift apart.
+  const shifted = delayed
+    ? Animated.modulo(Animated.add(progress, 0.5), 1)
+    : progress;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        height: ORB_SIZE,
+        width: ORB_SIZE,
+        borderRadius: 999,
+        backgroundColor: color,
+        transform: [
+          { scale: shifted.interpolate({ inputRange: [0, 1], outputRange: [1, HALO_MAX] }) },
+        ],
+        opacity: shifted.interpolate({ inputRange: [0, 1], outputRange: [0.75, 0] }),
+      }}
+    />
+  );
+}
 
 export default function VoiceScreen() {
   const authed = useAuth((s) => s.status === "authed");
   const sessionId = useConversation((s) => s.conversationId);
   const [state, setState] = useState<VoiceState>("idle");
   const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [muted, setMuted] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
   const [results, setResults] = useState<CardData[]>([]);
   const sessionRef = useRef<VoiceSession | null>(null);
@@ -59,7 +195,9 @@ export default function VoiceScreen() {
 
   // `useAnimatedValue` only exists in RN 0.77+; this project is on 0.76.
   const pulse = useRef(new Animated.Value(0)).current;
-  const active = state === "listening" || state === "speaking";
+  const level = useRef(new Animated.Value(0)).current;
+  const live = state === "listening" || state === "speaking";
+  const connected = state !== "idle" && state !== "error";
 
   useEffect(() => {
     api.voice
@@ -69,33 +207,25 @@ export default function VoiceScreen() {
     return () => sessionRef.current?.stop();
   }, []);
 
-  // Breathing halo while the mic or speaker is live. Loop stops when inactive,
-  // so a still screen costs nothing (and respects reduced-motion by holding).
+  // Sonar while the mic or speaker is live. The loop stops when inactive, so a
+  // still screen costs nothing.
   useEffect(() => {
-    if (!active) {
+    if (!live) {
       pulse.stopAnimation();
       pulse.setValue(0);
       return;
     }
     const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, {
-          toValue: 1,
-          duration: 1400,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulse, {
-          toValue: 0,
-          duration: 1400,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ]),
+      Animated.timing(pulse, {
+        toValue: 1,
+        duration: 2200,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
     );
     loop.start();
     return () => loop.stop();
-  }, [active, pulse]);
+  }, [live, pulse]);
 
   useEffect(() => {
     scroller.current?.scrollToEnd({ animated: true });
@@ -114,7 +244,6 @@ export default function VoiceScreen() {
   }, [state]);
 
   const look = useMemo(() => ORB[state], [state]);
-  console.log("PROBE look.bg=", JSON.stringify(look?.bg), "ink900=", JSON.stringify(colors.ink[900]), "state=", state);
 
   function push(role: "user" | "assistant", text: string) {
     setLines((xs) => {
@@ -133,6 +262,8 @@ export default function VoiceScreen() {
     }
     setLines([]);
     setResults([]);
+    setNotice(null);
+    setMuted(false);
     const s = createVoiceSession(sessionId, "ar", {
       onState: setState,
       onUserText: (t) => push("user", t),
@@ -141,7 +272,14 @@ export default function VoiceScreen() {
         const cards = voiceToolCards(name, result);
         if (cards.length > 0) setResults(cards);
       },
-      onError: () => setState("error"),
+      // Driven off the audio thread's own frames, so the orb swells with the
+      // actual voice. Not native-driven: the value comes from JS either way,
+      // and animating it natively would only add a frame of latency.
+      onLevel: (v) => level.setValue(v),
+      onError: (message) => {
+        setNotice(message);
+        setState("error");
+      },
     });
     sessionRef.current = s;
     await s.start();
@@ -153,150 +291,324 @@ export default function VoiceScreen() {
     else if (state === "speaking") sessionRef.current?.interrupt();
   }
 
+  function toggleMute() {
+    haptic.tap();
+    setMuted((m) => {
+      sessionRef.current?.setMuted(!m);
+      return !m;
+    });
+  }
+
+  function endSession() {
+    haptic.tap();
+    sessionRef.current?.stop();
+    sessionRef.current = null;
+    setMuted(false);
+  }
+
   function close() {
     sessionRef.current?.stop();
     router.back();
   }
 
-  const haloScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.28] });
-  const haloOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
+  // Loud speech should read as a bigger orb, but only just — a control that
+  // jumps 40% on every syllable is noise, not feedback.
+  const orbScale = level.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.09],
+    extrapolate: "clamp",
+  });
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} className="flex-1 bg-surface-50">
-      {/* Close */}
-      <View className="flex-row justify-end px-5 pt-2">
-        <Touchable
-          onPress={close}
-          feedback="tap"
-          borderless
-          accessibilityLabel="Close voice assistant"
-          style={{
-            height: 44,
-            width: 44,
-            borderRadius: 999,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: colors.surface[100],
-          }}
-        >
-          <X size={20} color={colors.ink[600]} strokeWidth={2} />
-        </Touchable>
-      </View>
+    <View className="flex-1" style={{ backgroundColor: colors.ink[900] }}>
+      {/* Backdrop: ink base, lit from two corners. The bloom is what keeps a
+          dark screen from reading as "the app failed to load". */}
+      <LinearGradient
+        colors={gradient.ink}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{ position: "absolute", inset: 0 }}
+      />
+      <Bloom id="voiceBloomAi" color={colors.ai[500]} size={520} style={{ left: -150, top: -170 }} />
+      <Bloom
+        id="voiceBloomBrand"
+        color={colors.brand[400]}
+        size={460}
+        style={{ right: -160, bottom: -150 }}
+      />
 
-      {/* Orb */}
-      <View className="items-center gap-4 px-6 pb-6 pt-2">
-        <View className="h-40 w-40 items-center justify-center">
-          {active && (
-            <Animated.View
-              pointerEvents="none"
+      <SafeAreaView edges={["top", "bottom"]} className="flex-1">
+        {/* ── Header ── */}
+        <View className="flex-row items-center justify-between px-5 pt-1">
+          <View className="flex-row items-center gap-2.5">
+            <LinearGradient
+              colors={gradient.ai}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
               style={{
-                position: "absolute",
-                height: 136,
-                width: 136,
+                height: 34,
+                width: 34,
                 borderRadius: 999,
-                backgroundColor: look.ring,
-                transform: [{ scale: haloScale }],
-                opacity: haloOpacity,
+                alignItems: "center",
+                justifyContent: "center",
               }}
-            />
-          )}
-          <View
+            >
+              <Sparkles size={16} color="#FFFFFF" strokeWidth={2.25} />
+            </LinearGradient>
+            <View>
+              <RNText className="font-semibold text-base text-white">Voice assistant</RNText>
+              <RNText className="font-sans text-xs text-ink-300">
+                Searches real developer inventory
+              </RNText>
+            </View>
+          </View>
+          <Touchable
+            onPress={close}
+            feedback="tap"
+            borderless
+            accessibilityLabel="Close voice assistant"
             style={{
-              position: "absolute",
-              left: 0,
-              top: 0,
-              height: 40,
-              width: 40,
-              borderRadius: 8,
-              backgroundColor: "magenta",
-            }}
-          />
-          <Pressable
-            onPress={onOrbPress}
-            cssInterop={false}
-            style={({ pressed }) => ({
-              height: 132,
-              width: 132,
+              height: 44,
+              width: 44,
               borderRadius: 999,
-              backgroundColor: "red",
               alignItems: "center",
               justifyContent: "center",
-              opacity: pressed ? 0.88 : 1,
-              shadowColor: look.bg,
-              shadowOpacity: 0.35,
-              shadowRadius: 28,
-              shadowOffset: { width: 0, height: 12 },
-              elevation: 10,
-            })}
-            accessibilityRole="button"
-            accessibilityLabel={
-              state === "speaking" ? "Interrupt the assistant" : "Start voice assistant"
-            }
-            accessibilityState={{ busy: state === "connecting" || state === "thinking" }}
+              backgroundColor: "rgba(255,255,255,0.10)",
+            }}
           >
-            {state === "speaking" ? (
-              <Square size={34} color="#FFFFFF" strokeWidth={2} fill="#FFFFFF" />
-            ) : (
-              <Mic size={44} color="#FFFFFF" strokeWidth={1.75} />
-            )}
-          </Pressable>
+            <X size={20} color="#FFFFFF" strokeWidth={2} />
+          </Touchable>
         </View>
 
-        <View className="items-center gap-1">
-          <Display className="text-center">{look.label}</Display>
-          {look.hint && <Muted className="text-center">{look.hint}</Muted>}
-          {enabled === false && (
-            <Muted className="mt-1 px-8 text-center">
-              Voice isn&apos;t configured on the server yet — text chat is available.
-            </Muted>
+        {/* ── Orb ── */}
+        <View className="items-center gap-4 px-6 pb-5 pt-6">
+          <View
+            style={{
+              height: ORB_SIZE * HALO_MAX,
+              width: ORB_SIZE * HALO_MAX,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            {live && (
+              <>
+                <Halo progress={pulse} color={look.ring} />
+                <Halo progress={pulse} color={look.ring} delayed />
+              </>
+            )}
+            <Animated.View style={{ transform: [{ scale: orbScale }] }}>
+              <Pressable
+                onPress={onOrbPress}
+                // Style by value only. NativeWind's interop drops a function
+                // `style` outright when the element also carries a `className`,
+                // and the colour here *is* the state.
+                cssInterop={false}
+                style={({ pressed }) => ({
+                  height: ORB_SIZE,
+                  width: ORB_SIZE,
+                  borderRadius: 999,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  overflow: "hidden",
+                  opacity: pressed ? 0.9 : 1,
+                })}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  state === "speaking" ? "Interrupt the assistant" : "Start voice assistant"
+                }
+                accessibilityState={{ busy: state === "connecting" || state === "thinking" }}
+              >
+                <LinearGradient
+                  colors={look.ramp}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={{ position: "absolute", inset: 0 }}
+                />
+                {state === "speaking" ? (
+                  <Square size={36} color="#FFFFFF" strokeWidth={2} fill="#FFFFFF" />
+                ) : muted ? (
+                  <MicOff size={46} color="#FFFFFF" strokeWidth={1.75} />
+                ) : (
+                  <Mic size={46} color="#FFFFFF" strokeWidth={1.75} />
+                )}
+              </Pressable>
+            </Animated.View>
+          </View>
+
+          <View className="items-center gap-2">
+            <RNText className="text-center font-bold text-2xl tracking-tight text-white">
+              {muted && connected ? "Muted" : look.label}
+            </RNText>
+            {look.hint && !muted && (
+              <RNText className="px-6 text-center font-sans text-sm leading-5 text-ink-300">
+                {look.hint}
+              </RNText>
+            )}
+            {muted && connected && (
+              <RNText className="px-6 text-center font-sans text-sm leading-5 text-ink-300">
+                The assistant can&apos;t hear you — tap Unmute to carry on.
+              </RNText>
+            )}
+          </View>
+        </View>
+
+        {/* ── Transcript, or guidance when there isn't one yet ── */}
+        <ScrollView
+          ref={scroller}
+          className="flex-1"
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16 }}
+          showsVerticalScrollIndicator={false}
+        >
+          {lines.length === 0 ? (
+            <View className="gap-2.5 pt-1">
+              {enabled === false ? (
+                <View className="rounded-lg border border-warning-500/30 bg-warning-500/10 p-4">
+                  <RNText className="font-semibold text-sm text-white">
+                    Voice isn&apos;t configured on the server
+                  </RNText>
+                  <RNText className="mt-1 font-sans text-sm leading-5 text-ink-300">
+                    Text chat still works — go back and use the Assistant tab.
+                  </RNText>
+                </View>
+              ) : notice ? (
+                <View className="rounded-lg border border-danger-500/30 bg-danger-500/10 p-4">
+                  <RNText className="font-sans text-sm leading-5 text-white">{notice}</RNText>
+                </View>
+              ) : (
+                <>
+                  <RNText
+                    className="mb-1 font-semibold text-xs uppercase text-ink-400"
+                    style={{ letterSpacing: 1.2 }}
+                  >
+                    Try saying
+                  </RNText>
+                  {PROMPTS.map((p) => (
+                    <View
+                      key={p}
+                      className="rounded-lg border border-white/10 bg-white/[0.06] px-4 py-3"
+                    >
+                      <RNText className="font-sans text-sm leading-5 text-ink-200">{p}</RNText>
+                    </View>
+                  ))}
+                </>
+              )}
+            </View>
+          ) : (
+            lines.map((l, i) => (
+              <View
+                key={i}
+                className={`mb-2 max-w-[86%] px-4 py-2.5 ${
+                  l.role === "user"
+                    ? "self-end rounded-lg rounded-br-xs bg-white"
+                    : "self-start rounded-lg rounded-bl-xs border border-white/10 bg-white/[0.08]"
+                }`}
+              >
+                <RNText
+                  className={`font-sans text-base leading-6 ${
+                    l.role === "user" ? "text-ink-900" : "text-white"
+                  }`}
+                >
+                  {l.text}
+                </RNText>
+              </View>
+            ))
+          )}
+        </ScrollView>
+
+        {/* Results ride in a rail above the controls — the user is talking, so
+            they should never have to scroll to find them. */}
+        {results.length > 0 && (
+          <View className="border-t border-white/10 pt-3">
+            <FlatList
+              horizontal
+              data={results}
+              keyExtractor={(d) => String(d.unitId)}
+              renderItem={({ item }) => <PropertyCardCompact data={item} />}
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 12, gap: 12 }}
+              snapToInterval={RAIL_CARD_WIDTH + 12}
+              decelerationRate="fast"
+            />
+          </View>
+        )}
+
+        {/* ── Controls, in the thumb zone ──
+            The orb is the focal point but it sits two-thirds up the screen;
+            the actions that end or mute a live call belong under the thumb. */}
+        <View className="flex-row items-center justify-center gap-3 px-5 pb-2 pt-3">
+          {connected ? (
+            <>
+              <Touchable
+                onPress={toggleMute}
+                feedback="none"
+                accessibilityLabel={muted ? "Unmute microphone" : "Mute microphone"}
+                accessibilityState={{ selected: muted }}
+                style={{
+                  height: 56,
+                  flex: 1,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  borderColor: "rgba(255,255,255,0.22)",
+                  backgroundColor: muted ? "rgba(255,255,255,0.20)" : "rgba(255,255,255,0.08)",
+                }}
+              >
+                {muted ? (
+                  <MicOff size={19} color="#FFFFFF" strokeWidth={2} />
+                ) : (
+                  <Mic size={19} color="#FFFFFF" strokeWidth={2} />
+                )}
+                <RNText className="font-semibold text-base text-white">
+                  {muted ? "Unmute" : "Mute"}
+                </RNText>
+              </Touchable>
+              <Touchable
+                onPress={endSession}
+                feedback="none"
+                accessibilityLabel="End voice session"
+                style={{
+                  height: 56,
+                  flex: 1,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                  borderRadius: 999,
+                  backgroundColor: colors.danger[600],
+                }}
+              >
+                <PhoneOff size={19} color="#FFFFFF" strokeWidth={2} />
+                <RNText className="font-semibold text-base text-white">End</RNText>
+              </Touchable>
+            </>
+          ) : (
+            <Touchable
+              onPress={onOrbPress}
+              feedback="none"
+              disabled={enabled === false}
+              accessibilityLabel={state === "error" ? "Try again" : "Start talking"}
+              style={{
+                height: 56,
+                flex: 1,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 8,
+                borderRadius: 999,
+                backgroundColor: "#FFFFFF",
+              }}
+            >
+              <Mic size={19} color={colors.ink[900]} strokeWidth={2.25} />
+              <RNText className="font-semibold text-base text-ink-900">
+                {state === "error" ? "Try again" : "Start talking"}
+              </RNText>
+            </Touchable>
           )}
         </View>
-      </View>
-
-      {/* Transcript + live results */}
-      <ScrollView
-        ref={scroller}
-        className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {lines.map((l, i) => (
-          <View
-            key={i}
-            className={`mb-2 max-w-[86%] px-4 py-2.5 ${
-              l.role === "user"
-                ? "self-end rounded-lg rounded-br-xs bg-ink-900"
-                : "self-start rounded-lg rounded-bl-xs border border-surface-200 bg-surface-0"
-            }`}
-          >
-            <Text
-              className={`text-base leading-6 ${
-                l.role === "user" ? "text-white" : "text-ink-800"
-              }`}
-            >
-              {l.text}
-            </Text>
-          </View>
-        ))}
-
-      </ScrollView>
-
-      {/* Results ride in a rail pinned above the safe area — the user is
-          talking, so they should never have to scroll to find them. */}
-      {results.length > 0 && (
-        <View className="border-t border-surface-200 pt-3">
-          <FlatList
-            horizontal
-            data={results}
-            keyExtractor={(d) => String(d.unitId)}
-            renderItem={({ item }) => <PropertyCardCompact data={item} />}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 12, gap: 12 }}
-            snapToInterval={RAIL_CARD_WIDTH + 12}
-            decelerationRate="fast"
-          />
-        </View>
-      )}
-    </SafeAreaView>
+      </SafeAreaView>
+    </View>
   );
 }

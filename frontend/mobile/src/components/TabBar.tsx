@@ -13,10 +13,18 @@ import { gradient, tabBarLayout } from "../lib/theme";
 /**
  * The app's one piece of persistent chrome, so it carries the identity.
  *
- * A detached rounded band with a filled capsule behind the active icon,
- * instead of the stock tinted-glyph bar every Expo app ships with. The
- * Assistant tab fills violet rather than teal — the same rule the rest of the
- * app follows, where violet always means "this is the AI", so the tab bar
+ * It is the portal's sidebar rotated onto the bottom edge: the same filled
+ * gradient capsule marks the active destination, with the icon and label
+ * *inside* it, exactly as the rail does at `portal/app/(dash)/layout.tsx`.
+ * Inactive destinations are glyph-only.
+ *
+ * That shape is also what fixes the crowding. Five permanent labels do not fit
+ * across a 411dp phone — "Assistant" and "Saved" ran into each other, because
+ * a long label widened its own tab and stole width from its neighbours. Only
+ * one label is ever on screen now, and it sits in a capsule sized to it.
+ *
+ * The Assistant tab fills violet rather than teal — the same rule the rest of
+ * the app follows, where violet always means "this is the AI", so the tab bar
  * teaches the colour code before you've opened anything.
  *
  * It renders in normal flow, not absolutely positioned: the navigator keeps
@@ -40,7 +48,7 @@ const TABS: Record<string, TabConfig> = {
   profile: { icon: User, label: "Profile", ramp: gradient.brand, tint: colors.brand[700] },
 };
 
-const CAPSULE_H = 32;
+const CAPSULE_H = 44;
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
@@ -61,6 +69,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           flexDirection: "row",
           alignItems: "center",
           paddingHorizontal: 6,
+          gap: 4,
           // A full 999 pill would curve in under the outer two tabs; xl keeps
           // the band soft without eating the first and last hit areas.
           borderRadius: 24,
@@ -96,8 +105,16 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
               accessibilityLabel={cfg.label}
               // Opacity on both platforms here, unlike everywhere else: a
               // bounded ripple inside a rounded band clips into a square.
+              //
+              // `flexBasis: 0` + `minWidth: 0` is load-bearing — without it a
+              // tab is at least as wide as its own content, so the widest
+              // label decides everyone's width.
+              cssInterop={false}
               style={({ pressed }) => ({
-                flex: 1,
+                flexGrow: focused ? 2.4 : 1,
+                flexShrink: 1,
+                flexBasis: 0,
+                minWidth: 0,
                 height: "100%",
                 alignItems: "center",
                 justifyContent: "center",
@@ -107,10 +124,17 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
               <View
                 style={{
                   height: CAPSULE_H,
-                  minWidth: 54,
-                  borderRadius: 999,
+                  alignSelf: "stretch",
+                  flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "center",
+                  gap: focused ? 7 : 0,
+                  paddingHorizontal: focused ? 12 : 0,
+                  borderRadius: 999,
+                  // Clips the gradient to the capsule — which is also why no
+                  // shadow goes on this view: iOS clips a shadow on any view
+                  // that clips its children. The bar's own elevation carries
+                  // the depth instead.
                   overflow: "hidden",
                 }}
               >
@@ -127,18 +151,20 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
                   color={focused ? "#FFFFFF" : colors.ink[400]}
                   strokeWidth={focused ? 2.4 : 2}
                 />
+                {focused && (
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      flexShrink: 1,
+                      fontSize: 13,
+                      fontFamily: "Rubik_600SemiBold",
+                      color: "#FFFFFF",
+                    }}
+                  >
+                    {cfg.label}
+                  </Text>
+                )}
               </View>
-              <Text
-                numberOfLines={1}
-                style={{
-                  marginTop: 4,
-                  fontSize: 10.5,
-                  fontFamily: focused ? "Rubik_600SemiBold" : "Rubik_400Regular",
-                  color: focused ? cfg.tint : colors.ink[400],
-                }}
-              >
-                {cfg.label}
-              </Text>
             </Pressable>
           );
         })}

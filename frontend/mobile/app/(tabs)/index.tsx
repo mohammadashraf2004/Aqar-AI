@@ -1,8 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { router, useFocusEffect } from "expo-router";
-import { setStatusBarStyle } from "expo-status-bar";
+import { router } from "expo-router";
 import { ArrowRight, Mic, Search, Sparkles } from "lucide-react-native";
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import { FlatList, ScrollView, Text as RNText, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -141,15 +140,6 @@ export default function HomeScreen() {
   const recommended = useUnitSearch(useMemo(() => ({ sort: "newest", limit: 8 }), []));
   const with3d = useUnitSearch(useMemo(() => ({ has_3d: true, limit: 8 }), []));
 
-  // Only this screen puts content under the status bar, so only this screen
-  // flips the glyphs to light — and it has to flip them back on the way out.
-  useFocusEffect(
-    useCallback(() => {
-      setStatusBarStyle("light");
-      return () => setStatusBarStyle("dark");
-    }, []),
-  );
-
   const recItems = (recommended.data?.items ?? []).map(toCardData);
   const threeDItems = (with3d.data?.items ?? []).map(toCardData);
   const refreshing = recommended.isRefetching || with3d.isRefetching;
@@ -170,24 +160,37 @@ export default function HomeScreen() {
             would summon the keyboard on a screen the user is only browsing —
             this hands off to Explore instead. */}
         <View className="px-5" style={{ marginTop: -26 }}>
-          <Touchable
-            onPress={() => router.push("/explore")}
-            feedback="tap"
-            accessibilityLabel="Search properties"
+          {/* The lift lives on this plain View, not on the Touchable inside
+              it. An elevated Pressable on Android composites its ripple layer
+              over its own background — the field came out 4% grey instead of
+              white, under a square shadow that ignored the pill radius. Same
+              split the Button uses: one view carries the elevation, another
+              carries the press. */}
+          <View
             style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 10,
-              height: 52,
-              paddingHorizontal: 18,
               borderRadius: 999,
               backgroundColor: colors.surface[0],
               ...elevation(2),
             }}
           >
-            <Search size={19} color={colors.brand[600]} strokeWidth={2.25} />
-            <Text className="text-base text-ink-400">Area, project or unit…</Text>
-          </Touchable>
+            <Touchable
+              onPress={() => router.push("/explore")}
+              feedback="tap"
+              accessibilityLabel="Search properties"
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 10,
+                height: 52,
+                paddingHorizontal: 18,
+                borderRadius: 999,
+                overflow: "hidden",
+              }}
+            >
+              <Search size={19} color={colors.brand[600]} strokeWidth={2.25} />
+              <Text className="text-base text-ink-400">Area, project or unit…</Text>
+            </Touchable>
+          </View>
         </View>
 
         {/* AI pitch. Kept dark rather than violet: the masthead above is

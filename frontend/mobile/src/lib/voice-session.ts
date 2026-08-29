@@ -1,7 +1,13 @@
 import { GoogleGenAI, type LiveServerMessage, type Session } from "@google/genai";
 
 import { api } from "./api";
-import { MicCapture, PcmPlayer, isAudioSupported } from "./audio";
+import {
+  MicCapture,
+  PcmPlayer,
+  ensureMicPermission,
+  isAudioSupported,
+  unsupportedReason,
+} from "./audio";
 import { buildLiveConfig } from "./live-config";
 
 export type VoiceState =
@@ -19,11 +25,20 @@ export interface VoiceCallbacks {
   onAssistantText: (t: string) => void;
   onToolResult: (name: string, result: unknown) => void;
   onError: (message: string) => void;
+  /**
+   * Loudness of whichever side currently holds the floor, 0–1.
+   *
+   * The orb is driven by this rather than by a timer, so what the user sees
+   * pulsing is their own voice going out and the model's coming back. A dead
+   * mic then looks dead instead of looking like it is listening.
+   */
+  onLevel?: (level: number) => void;
 }
 
 export interface VoiceSession {
   start: () => Promise<void>;
   interrupt: () => void;
+  setMuted: (muted: boolean) => void;
   stop: () => void;
 }
 
@@ -39,6 +54,7 @@ export function createVoiceSession(
   let player: PcmPlayer | null = null;
   let resumeHandle: string | null = null;
   let stopped = false;
+  let muted = false;
   let failures = 0;
   let pendingUser = "";
   let pendingAssistant = "";
@@ -118,7 +134,14 @@ export function createVoiceSession(
       return;
     }
     if (!isAudioSupported()) {
-      cb.onError("Voice needs the web app on this device for now.");
+      cb.onError(unsupportedReason() ?? "Voice isn't available on this device.");
+      cb.onState("error");
+      return;
+    }
+    // Permission first, token second. Each mint opens a billable upstream
+    // session, so a user who taps "Deny" must not have started one.
+    if (!(await ensureMicPermission())) {
+      cb.onError("Microphone access is off. Enable it in Settings to talk.");
       cb.onState("error");
       return;
     }
@@ -136,7 +159,7 @@ export function createVoiceSession(
       };
     }
 
-    player = new PcmPlayer(tok.output_sample_rate);
+    player = new PcmPlayer(tok.output_sample_rate, cb.onLevel);
 
     session = await ai.live.connect({
       model: tok.model,
@@ -145,11 +168,16 @@ export function createVoiceSession(
         onopen: () => {
           failures = 0;
           cb.onState("listening");
-          mic = new MicCapture(tok.input_sample_rate, (b64) => {
-            session?.sendRealtimeInput({
-              audio: { data: b64, mimeType: `audio/pcm;rate=${tok.input_sample_rate}` },
-            });
-          });
+          mic = new MicCapture(
+            tok.input_sample_rate,
+            (b64) => {
+              session?.sendRealtimeInput({
+                audio: { data: b64, mimeType: `audio/pcm;rate=${tok.input_sample_rate}` },
+              });
+            },
+            cb.onLevel,
+          );
+          mic.setMuted(muted);
           void mic.start().catch((e: unknown) => {
             cb.onError(String(e));
             cb.onState("error");
@@ -209,11 +237,17 @@ export function createVoiceSession(
       player?.flush();
       cb.onState("listening");
     },
+    setMuted(next: boolean) {
+      muted = next;
+      mic?.setMuted(next);
+      if (next) cb.onLevel?.(0);
+    },
     stop() {
       stopped = true;
       flushUser();
       flushAssistant();
       teardownIO();
+      cb.onLevel?.(0);
       // Tell the backend the session is over so its concurrency slot is freed
       // immediately rather than at the duration cap. Best-effort: the server
       // expires stale sessions on its own if this never arrives.

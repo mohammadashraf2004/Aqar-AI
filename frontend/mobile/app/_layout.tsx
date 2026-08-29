@@ -16,7 +16,7 @@ import {
 } from "@expo-google-fonts/rubik";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Stack } from "expo-router";
+import { Stack, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
@@ -29,8 +29,28 @@ import { useAuth } from "../src/lib/auth-store";
 import { isIOS, sheetPresentation, stackAnimation } from "../src/lib/platform";
 import { queryClient } from "../src/lib/query";
 
+/**
+ * Screens whose top edge is a saturated/photographic surface, so the status
+ * bar glyphs have to invert to stay legible.
+ *
+ * This lives here, driven by the route, rather than in each screen's focus
+ * effect: on first mount React runs a child's effects *before* its parent's,
+ * so a screen asking for light glyphs was immediately overwritten by this
+ * layout's own `<StatusBar>` — the home masthead shipped with unreadable dark
+ * glyphs on dark teal. One reactive declaration can't race itself.
+ */
+function wantsLightStatusBar(pathname: string): boolean {
+  return (
+    pathname === "/" ||
+    pathname === "/index" ||
+    pathname === "/voice" ||
+    pathname.startsWith("/property/")
+  );
+}
+
 export default function RootLayout() {
   const hydrate = useAuth((s) => s.hydrate);
+  const pathname = usePathname();
   // Rubik carries both Latin and Arabic — one voice in either direction.
   const [fontsLoaded] = useFonts({
     Rubik_400Regular,
@@ -48,7 +68,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <BottomSheetModalProvider>
-            <StatusBar style="dark" />
+            <StatusBar style={wantsLightStatusBar(pathname) ? "light" : "dark"} animated />
             {fontsLoaded ? (
               <Stack
                 screenOptions={{

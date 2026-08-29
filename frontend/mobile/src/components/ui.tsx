@@ -12,6 +12,7 @@ import {
   type TextProps,
   View,
   type ViewProps,
+  type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -198,14 +199,34 @@ const BUTTON_RAMP: Partial<Record<ButtonVariant, Ramp>> = {
   primary: "brand",
   ai: "ai",
 };
-const SURFACE: Record<ButtonVariant, string> = {
-  primary: "",
-  secondary: "bg-surface-0 border border-surface-200",
-  ghost: "bg-transparent",
-  ai: "",
-  danger: "bg-danger-600",
+/**
+ * Variant surfaces as **style objects, not classes**.
+ *
+ * Every control below needs `pressed` to compute its own opacity, which makes
+ * `style` a function — and NativeWind's interop drops a function `style`
+ * entirely when the same element also carries a `className` (it only knows how
+ * to merge objects and arrays). That silently cost these controls their
+ * height, padding and corner radius: buttons rendered as square slabs and
+ * chips as rectangles. So the rule is one styling system per element — these
+ * opt out of the interop (`cssInterop={false}`) and describe themselves in
+ * full here.
+ */
+const SURFACE: Record<ButtonVariant, ViewStyle> = {
+  primary: {},
+  secondary: {
+    backgroundColor: colors.surface[0],
+    borderWidth: 1,
+    borderColor: colors.surface[200],
+  },
+  ghost: { backgroundColor: "transparent" },
+  ai: {},
+  danger: { backgroundColor: colors.danger[600] },
   // translucent fill for use on dark surfaces — label stays white for contrast
-  onDark: "bg-white/15 border border-white/25",
+  onDark: {
+    backgroundColor: "rgba(255,255,255,0.15)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.25)",
+  },
 };
 const LABEL: Record<ButtonVariant, string> = {
   primary: "text-white",
@@ -278,15 +299,20 @@ export function Button({
         }
         disabled={inert}
         android_ripple={ripple("#FFFFFF")}
+        cssInterop={false}
         // Opacity-only press feedback — never shifts layout bounds (pro-rules).
         style={({ pressed }) => ({
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 8,
           height: s.h,
           paddingHorizontal: s.px,
           borderRadius: radius.md,
           opacity: inert ? 0.45 : pressOpacity(pressed, 0.82),
           overflow: "hidden",
+          ...SURFACE[variant],
         })}
-        className={`flex-row items-center justify-center gap-2 ${SURFACE[variant]}`}
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ disabled: inert, busy: loading }}
@@ -339,14 +365,17 @@ export function IconButton({
       <Pressable
         onPress={onPress}
         disabled={disabled}
+        cssInterop={false}
         style={({ pressed }) => ({
           width: size,
           height: size,
+          alignItems: "center",
+          justifyContent: "center",
           borderRadius: radius.md,
           overflow: "hidden",
           opacity: disabled ? 0.4 : pressed ? 0.75 : 1,
+          ...SURFACE[variant],
         })}
-        className={`items-center justify-center ${SURFACE[variant]}`}
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ disabled }}
@@ -390,16 +419,22 @@ export function Chip({
           })
         }
         android_ripple={ripple(selected ? "#FFFFFF" : colors.ink[900])}
+        cssInterop={false}
         // 40pt tall + hitSlop clears the 44/48 minimum without visual bulk.
         style={({ pressed }) => ({
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 6,
+          paddingHorizontal: 16,
+          paddingVertical: 8,
           opacity: pressOpacity(pressed, 0.75),
           minHeight: 40,
           borderRadius: 999,
           overflow: "hidden",
+          borderWidth: 1,
+          borderColor: selected ? "transparent" : colors.surface[200],
+          backgroundColor: selected ? "transparent" : colors.surface[0],
         })}
-        className={`flex-row items-center gap-1.5 border px-4 py-2 ${
-          selected ? "border-transparent" : "border-surface-200 bg-surface-0"
-        }`}
         accessibilityRole="button"
         accessibilityState={{ selected }}
         accessibilityLabel={label}

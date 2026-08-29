@@ -39,7 +39,6 @@ export function Touchable({
   onPress,
   onLongPress,
   disabled,
-  className,
   style,
   feedback = "tap",
   rippleColor,
@@ -53,7 +52,14 @@ export function Touchable({
   onPress?: () => void;
   onLongPress?: () => void;
   disabled?: boolean;
-  className?: string;
+  /**
+   * Style by value, always. There is deliberately no `className` here: this
+   * component must read `pressed`, which makes `style` a function, and
+   * NativeWind's interop drops a function `style` outright when the element
+   * also carries a `className`. Mixing the two silently deleted backgrounds
+   * and radii across the app (the segmented control's selected pill, the home
+   * search field, the voice orb).
+   */
   style?: ViewStyle;
   /** Which haptic fires on press. `none` for high-frequency surfaces. */
   feedback?: "none" | "select" | "tap" | "press";
@@ -77,11 +83,11 @@ export function Touchable({
       disabled={disabled}
       android_ripple={ripple(rippleColor, borderless)}
       hitSlop={hitSlopFrom ? hitSlopFor(hitSlopFrom) : undefined}
+      cssInterop={false}
       style={({ pressed }) => [
         style,
         { opacity: disabled ? 0.45 : pressOpacity(pressed) },
       ]}
-      className={className}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled, ...accessibilityState }}
@@ -229,8 +235,8 @@ export function Segmented<T extends string>({
             accessibilityState={{ selected: active }}
             accessibilityLabel={o.label}
             borderless
-            className="flex-1"
             style={{
+              flex: 1,
               borderRadius: 10,
               paddingVertical: 9,
               backgroundColor: active ? colors.surface[0] : "transparent",

@@ -14,6 +14,7 @@
     "test": "npm --workspace shared run test && npm --workspace portal run test && npm --workspace mobile run test"
   },
   "devDependencies": {
+    "@expo/config-plugins": "54.0.5",
     "@types/react": "~19.1.10",
     "@types/react-dom": "~19.1.7",
     "react": "19.1.0",
@@ -34,8 +35,8 @@
   },
   "comments": {
     "react-native-at-root": "Declared here only to force a single hoisted copy. NativeWind's `declare module \"react-native\"` lives in react-native-css-interop at the root; if react-native resolves to mobile/node_modules instead, the augmentation can't bind and every `className` prop becomes a type error.",
-    "ajv-subtree": "ESLint pins ajv 6, but schema-utils@4 pulls ajv-keywords@5 which needs ajv 8 \u2014 npm hoists ajv 6 and does NOT nest a v8 copy, so expo-router's config plugin dies with MODULE_NOT_FOUND on 'ajv/dist/compile/codegen'. It broke the EAS build at the 'Read app config' phase. Pinning schema-utils/ajv-keywords to their ajv-6 generation keeps the whole subtree consistent.",
-    "react-19-at-root": "React 19 is hoisted here for the whole workspace \u2014 mobile (Expo SDK 54) and the portal (Next 15) are both on it, so there is exactly one copy and no nesting. react-native also lives at the root and resolves React's types from here; when the portal was still on React 18 and won the hoist, every mobile component came back as \"cannot be used as a JSX component ... 'bigint' is not assignable to ReactNode\".",
+    "ajv-subtree": "ESLint pins ajv 6, but schema-utils@4 pulls ajv-keywords@5 which needs ajv 8 — npm hoists ajv 6 and does NOT nest a v8 copy, so expo-router's config plugin dies with MODULE_NOT_FOUND on 'ajv/dist/compile/codegen'. It broke the EAS build at the 'Read app config' phase. Pinning schema-utils/ajv-keywords to their ajv-6 generation keeps the whole subtree consistent.",
+    "react-19-at-root": "React 19 is hoisted here for the whole workspace — mobile (Expo SDK 54) and the portal (Next 15) are both on it, so there is exactly one copy and no nesting. react-native also lives at the root and resolves React's types from here; when the portal was still on React 18 and won the hoist, every mobile component came back as \"cannot be used as a JSX component ... 'bigint' is not assignable to ReactNode\".",
     "react-native-svg-at-root": "Hoisted for the same reason as react-native. lucide-react-native sits at the root and declares react-native-svg as a *peer*; --legacy-peer-deps does not install peers, so with the only copy nested under mobile/ lucide's `LucideProps extends SvgProps` could not resolve and every icon lost its `color` prop at type-check time.",
     "gesture-handler-and-reanimated-at-root": "Same hoisting reason again: @gorhom/bottom-sheet hoists to the root and requires both at runtime, but declares them as peers. Metro finds them either way (nodeModulesPaths spans both trees); Jest uses plain Node resolution and could not, so PropertyCard.test died on 'Cannot find module react-native-gesture-handler'."
   }

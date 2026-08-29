@@ -1,23 +1,15 @@
 /**
- * Web Audio pipeline for the Gemini Live session.
+ * Web Audio backend for the Gemini Live session — Expo **web** only.
  *
- * Runs as-is on Expo **web**. On native it needs a custom dev client plus a
- * Web-Audio implementation (`react-native-audio-api`) providing `AudioContext`
- * and `navigator.mediaDevices` — the call sites below stay the same.
+ * `audio.native.ts` is the sibling Metro picks on iOS and Android; it
+ * implements this exact surface on `react-native-audio-api`. Keep the two in
+ * step: `voice-session.ts` imports `./audio` and must not care which one it
+ * got.
  */
 
-export function b64ToBytes(b64: string): Uint8Array {
-  const bin = globalThis.atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
+import { floatsToPcm16B64, frameLevel, pcm16B64ToFloats } from "./audio-codec";
 
-export function bytesToB64(bytes: Uint8Array): string {
-  let bin = "";
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]!);
-  return globalThis.btoa(bin);
-}
+export { b64ToBytes, bytesToB64 } from "./audio-codec";
 
 export function isAudioSupported(): boolean {
   return (
@@ -27,16 +19,31 @@ export function isAudioSupported(): boolean {
   );
 }
 
+/** Why voice can't run here, for the UI to show. `null` when it can. */
+export function unsupportedReason(): string | null {
+  return isAudioSupported() ? null : "This browser can't capture microphone audio.";
+}
+
+/**
+ * On the web the permission prompt is `getUserMedia` itself, which `MicCapture`
+ * already calls — so there is nothing to do ahead of time.
+ */
+export async function ensureMicPermission(): Promise<boolean> {
+  return true;
+}
+
 /** Captures PCM16 mono at `sampleRate`, emitting base64 frames via `onFrame`. */
 export class MicCapture {
   private ctx?: AudioContext;
   private stream?: MediaStream;
   private node?: ScriptProcessorNode;
   private source?: MediaStreamAudioSourceNode;
+  private muted = false;
 
   constructor(
     private readonly sampleRate: number,
     private readonly onFrame: (b64: string) => void,
+    private readonly onLevel?: (level: number) => void,
   ) {}
 
   async start(): Promise<void> {
@@ -48,15 +55,17 @@ export class MicCapture {
     this.node = this.ctx.createScriptProcessor(4096, 1, 1);
     this.node.onaudioprocess = (e: AudioProcessingEvent) => {
       const f32 = e.inputBuffer.getChannelData(0);
-      const i16 = new Int16Array(f32.length);
-      for (let i = 0; i < f32.length; i++) {
-        const s = Math.max(-1, Math.min(1, f32[i]!));
-        i16[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
-      }
-      this.onFrame(bytesToB64(new Uint8Array(i16.buffer)));
+      this.onLevel?.(this.muted ? 0 : frameLevel(f32));
+      if (this.muted) return;
+      this.onFrame(floatsToPcm16B64(f32));
     };
     this.source.connect(this.node);
     this.node.connect(this.ctx.destination);
+  }
+
+  /** Hold the line open but stop sending — the model keeps its turn state. */
+  setMuted(muted: boolean): void {
+    this.muted = muted;
   }
 
   stop(): void {
@@ -73,18 +82,18 @@ export class PcmPlayer {
   private cursor = 0;
   private sources: AudioBufferSourceNode[] = [];
 
-  constructor(private readonly sampleRate: number) {
+  constructor(
+    private readonly sampleRate: number,
+    private readonly onLevel?: (level: number) => void,
+  ) {
     this.ctx = new AudioContext({ sampleRate });
   }
 
   enqueue(b64: string): void {
-    const bytes = b64ToBytes(b64);
-    const usable = bytes.byteLength - (bytes.byteLength % 2);
-    const i16 = new Int16Array(bytes.buffer, bytes.byteOffset, usable / 2);
-    if (i16.length === 0) return;
-    const buf = this.ctx.createBuffer(1, i16.length, this.sampleRate);
-    const ch = buf.getChannelData(0);
-    for (let i = 0; i < i16.length; i++) ch[i] = i16[i]! / 0x8000;
+    const f32 = pcm16B64ToFloats(b64);
+    if (f32.length === 0) return;
+    const buf = this.ctx.createBuffer(1, f32.length, this.sampleRate);
+    buf.getChannelData(0).set(f32);
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     src.connect(this.ctx.destination);
@@ -92,8 +101,10 @@ export class PcmPlayer {
     src.start(startAt);
     this.cursor = startAt + buf.duration;
     this.sources.push(src);
+    this.onLevel?.(frameLevel(f32));
     src.onended = () => {
       this.sources = this.sources.filter((s) => s !== src);
+      if (this.sources.length === 0) this.onLevel?.(0);
     };
   }
 
@@ -108,6 +119,7 @@ export class PcmPlayer {
     }
     this.sources = [];
     this.cursor = this.ctx.currentTime;
+    this.onLevel?.(0);
   }
 
   close(): void {
