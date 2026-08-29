@@ -81,12 +81,14 @@ class GeminiLiveService:
         session_id = session_id or f"sess_{uuid.uuid4().hex[:16]}"
         await self._ensure_conversation(session_id, user_id)
 
-        tok: EphemeralToken = mint_ephemeral_token(session_id=session_id)
+        # Config first: the token's constraints are what the Live API actually
+        # honours, so it has to be minted *around* this config, not beside it.
         cfg = live_session_config(
             system_instruction=self.system_instruction(language),
             # Only the tools this caller may actually invoke are declared (§24).
             tool_declarations=gemini_declarations(principal or Principal(user_id=user_id)),
         )
+        tok: EphemeralToken = mint_ephemeral_token(session_id=session_id, live_config=cfg)
 
         self.session.add(
             VoiceSession(session_id=session_id, user_id=user_id, ip=ip)

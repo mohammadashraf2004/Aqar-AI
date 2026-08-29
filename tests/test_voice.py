@@ -87,8 +87,27 @@ async def test_token_requires_auth(api):
     assert r.status_code == 401
 
 
-async def test_token_503_without_key(api, developer_ctx):
-    # developer_ctx member is an authenticated user
+async def test_token_503_without_key(api, developer_ctx, monkeypatch):
+    """No key configured → refuse, and never fall back to shipping one.
+
+    The absence of a key is forced here rather than assumed. This test used to
+    rely on the developer's environment not having one — and on google-genai
+    being too old to mint at all — so once the SDK was upgraded to a version
+    that supports ephemeral tokens it started passing a *real* mint request to
+    Google and getting 200 back. A test that only holds while a dependency is
+    broken is not testing anything.
+    """
+    import voice.gemini_live as gl
+    from voice.gemini_live import VoiceUnavailableError
+
+    def no_key(**_kw):
+        raise VoiceUnavailableError("GEMINI_API_KEY is not configured")
+
+    monkeypatch.setattr(gl, "mint_ephemeral_token", no_key)
+    import services.voice.service as vs
+
+    monkeypatch.setattr(vs, "mint_ephemeral_token", no_key)
+
     r = await api.post(
         "/api/v1/voice/token", headers=developer_ctx["headers"], json={"language": "en"}
     )

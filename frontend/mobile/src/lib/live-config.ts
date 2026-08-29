@@ -1,4 +1,5 @@
-import { type LiveConnectConfig, Modality } from "@google/genai";
+// Web build — see the note in `voice-session.ts`.
+import { type LiveConnectConfig, Modality } from "@google/genai/web";
 
 import type { VoiceTokenResponse } from "@re/shared";
 

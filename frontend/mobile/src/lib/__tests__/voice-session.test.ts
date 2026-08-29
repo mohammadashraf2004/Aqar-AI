@@ -1,6 +1,6 @@
 import { createVoiceSession, type VoiceCallbacks } from "../voice-session";
 
-jest.mock("@google/genai", () => ({
+jest.mock("@google/genai/web", () => ({
   GoogleGenAI: class {
     live = { connect: jest.fn() };
   },

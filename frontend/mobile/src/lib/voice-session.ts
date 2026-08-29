@@ -1,4 +1,14 @@
-import { GoogleGenAI, type LiveServerMessage, type Session } from "@google/genai";
+/**
+ * The **web** build, explicitly.
+ *
+ * `@google/genai`'s root export resolves by condition — `browser`, `node`, or
+ * a platform-agnostic `default`. Metro's conditions match none of the first
+ * two, so React Native lands on the default, and the first call into
+ * `live.connect` throws "This feature requires the web or Node specific
+ * @google/genai implementation". React Native has `WebSocket`, so the web
+ * build is the right one; naming the subpath takes the guesswork out of it.
+ */
+import { GoogleGenAI, type LiveServerMessage, type Session } from "@google/genai/web";
 
 import { api } from "./api";
 import {
@@ -44,6 +54,16 @@ export interface VoiceSession {
 
 const MAX_RETRIES = 3;
 
+/** Pull something human out of a CloseEvent / ErrorEvent / Error. */
+function describeClose(e: unknown): string {
+  if (!e || typeof e !== "object") return String(e ?? "");
+  const ev = e as { reason?: string; message?: string; code?: number };
+  const text = (ev.reason || ev.message || "").trim();
+  if (text && ev.code) return `${text} (${ev.code})`;
+  if (text) return text;
+  return ev.code ? `close code ${ev.code}` : "";
+}
+
 export function createVoiceSession(
   sessionId: string,
   language: "ar" | "en",
@@ -58,6 +78,15 @@ export function createVoiceSession(
   let failures = 0;
   let pendingUser = "";
   let pendingAssistant = "";
+  /**
+   * Why the socket last went away.
+   *
+   * The Live SDK reports a close through a callback that carries the code and
+   * reason, and dropping it left the user with a bare "Lost the voice
+   * connection." — no way to tell a dead network from an invalid model id or a
+   * rejected token, which are the three things that actually go wrong here.
+   */
+  let lastCloseReason = "";
 
   function flushUser() {
     const t = pendingUser.trim();
@@ -184,8 +213,12 @@ export function createVoiceSession(
           });
         },
         onmessage: onMessage,
-        onerror: () => void retry(),
-        onclose: () => {
+        onerror: (e: unknown) => {
+          lastCloseReason = describeClose(e);
+          void retry();
+        },
+        onclose: (e: unknown) => {
+          lastCloseReason = describeClose(e);
           if (!stopped) void retry();
         },
       },
@@ -210,7 +243,11 @@ export function createVoiceSession(
     failures += 1;
     teardownIO();
     if (failures > MAX_RETRIES) {
-      cb.onError("Lost the voice connection.");
+      cb.onError(
+        lastCloseReason
+          ? `Lost the voice connection — ${lastCloseReason}`
+          : "Lost the voice connection.",
+      );
       cb.onState("error");
       return;
     }

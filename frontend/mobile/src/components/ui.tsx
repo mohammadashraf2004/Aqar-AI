@@ -14,12 +14,11 @@ import {
   type ViewProps,
   type ViewStyle,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-
 import { colors, radius, touch } from "@re/shared";
 
 import { haptic as haptics } from "../lib/haptics";
 import { pressOpacity, ripple } from "../lib/platform";
+import { useSafeInsets } from "../lib/safe-area";
 import { glow, gradient } from "../lib/theme";
 
 /* ── Screen ──────────────────────────────────────────────────────────────── */
@@ -82,6 +81,11 @@ export function Screen({
   onClose?: () => void;
 }) {
   const pad = padded ? 20 : 0;
+  // Padded by hand rather than wrapped in `SafeAreaView`, because every screen
+  // built on `Screen` (sign-in, onboarding) is presented as a native modal,
+  // where the safe-area provider measures nothing and reports zero on iOS —
+  // the header then draws underneath the status bar. See `useSafeInsets`.
+  const insets = useSafeInsets();
   // Sits *above* the scroll view so it stays put while the content moves, and
   // clear of the safe-area edge — 4px under a Dynamic Island puts a control
   // right against the cutout.
@@ -105,7 +109,15 @@ export function Screen({
     ) : null;
 
   return (
-    <SafeAreaView edges={edges} className="flex-1 bg-surface-50">
+    <View
+      className="flex-1 bg-surface-50"
+      style={{
+        paddingTop: edges.includes("top") ? insets.top : 0,
+        paddingBottom: edges.includes("bottom") ? insets.bottom : 0,
+        paddingLeft: edges.includes("left") ? insets.left : 0,
+        paddingRight: edges.includes("right") ? insets.right : 0,
+      }}
+    >
       {bar}
       {scroll ? (
         <ScrollView
@@ -123,7 +135,7 @@ export function Screen({
           {children}
         </View>
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 

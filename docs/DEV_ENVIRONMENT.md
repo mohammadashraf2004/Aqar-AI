@@ -261,6 +261,16 @@ Expo Go URL the dev client rejects).
 
 ## 7. Backend
 
+> **`pytest` resets the dev database.** The `db`-marked tests run against the
+> same `re-dev-db` the apps use and drop its tables, so a full suite run wipes
+> any seeded inventory and can leave a test fixture behind (`Shared State Proj`).
+> Re-seed afterwards:
+> ```bash
+> python -m scripts.seed                  # admin + demo developer
+> python -m scripts.seed_demo_inventory   # 4 projects / 16 units; --purge to undo
+> ```
+
+
 ```bash
 cd "/mnt/d/realstate agent/mini-rag-tut-015/src"
 conda activate realstate            # WSL: /home/mo/miniconda3/envs/realstate

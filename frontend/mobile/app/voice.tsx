@@ -14,7 +14,6 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 
 import { colors } from "@re/shared";
@@ -29,6 +28,7 @@ import { api } from "../src/lib/api";
 import { useAuth } from "../src/lib/auth-store";
 import { voiceToolCards } from "../src/lib/chat";
 import { haptic } from "../src/lib/haptics";
+import { useSafeInsets } from "../src/lib/safe-area";
 import { useConversation } from "../src/lib/session";
 import { gradient } from "../src/lib/theme";
 import { createVoiceSession, type VoiceSession, type VoiceState } from "../src/lib/voice-session";
@@ -203,6 +203,9 @@ function Halo({
 
 export default function VoiceScreen() {
   const { height } = useWindowDimensions();
+  // Not `SafeAreaView`: this screen is a native modal, where the provider
+  // measures nothing and reports zero on iOS. See `useSafeInsets`.
+  const insets = useSafeInsets();
   const orb = orbSize(height);
   const authed = useAuth((s) => s.status === "authed");
   const sessionId = useConversation((s) => s.conversationId);
@@ -359,7 +362,10 @@ export default function VoiceScreen() {
         style={{ right: -160, bottom: -150 }}
       />
 
-      <SafeAreaView edges={["top", "bottom"]} className="flex-1">
+      <View
+        className="flex-1"
+        style={{ paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 10) }}
+      >
         {/* ── Header ── */}
         <View className="flex-row items-center justify-between px-5 pt-3">
           <View className="flex-row items-center gap-2.5">
@@ -635,7 +641,7 @@ export default function VoiceScreen() {
             </Touchable>
           )}
         </View>
-      </SafeAreaView>
+      </View>
     </View>
   );
 }

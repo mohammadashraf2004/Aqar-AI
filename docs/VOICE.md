@@ -40,10 +40,51 @@ tools, services, DB, RAG, recommendation, finance and lead logic** (spec §25).
 ## Verifying end-to-end
 
 Needs a real `GEMINI_API_KEY` in `src/.env` and a `google-genai` version that
-exposes `client.auth_tokens.create`. Without those, `/voice/token` returns
-501/503 by design (never the raw key). The tool bridge, transcript, resumption
-and shared-state paths are fully testable offline and covered by
-`tests/test_voice.py`.
+exposes `client.auth_tokens.create` (`>= 1.16`; this repo pins **2.20.0** —
+0.3.0 did not have it, and `/voice/token` returned 501 forever). Without those,
+`/voice/token` returns 501/503 by design (never the raw key). The tool bridge,
+transcript, resumption and shared-state paths are fully testable offline and
+covered by `tests/test_voice.py`.
+
+### The token carries the session config
+
+An ephemeral token's `live_connect_constraints` are what the Live API honours —
+**not** the config the client passes to `connect()`. Minting with only a model
+left the modality unset, the API defaulted to TEXT, and the model closed the
+socket:
+
+```
+APIError 1007: The requested combination of response modalities (TEXT)
+is not supported by the model
+```
+
+which surfaced in the app as an unexplained "lost the voice connection". So
+`mint_ephemeral_token` takes `live_config` and bakes `live_session_config(...)`
+into the constraint; the service builds the config *before* minting. The client
+may then connect with an empty config and still get audio.
+
+Reproduce the whole server half without a device:
+
+```python
+cfg = live_session_config(system_instruction="…", tool_declarations=[])
+tok = mint_ephemeral_token(session_id="diag", live_config=cfg)
+client = genai.Client(api_key=tok.token,
+                      http_options=types.HttpOptions(api_version="v1alpha"))
+async with client.aio.live.connect(model=settings.GEMINI_LIVE_MODEL, config={}) as s:
+    ...   # "CONNECTED OK" means tokens, model id and config all line up
+```
+
+## Client notes (mobile)
+
+* `@google/genai`'s root export resolves to a stub under Metro that throws
+  "requires the web or Node specific implementation" on `live.connect`. The
+  app pins the **web** build in `metro.config.js`; React Native's `WebSocket`
+  is all it needs.
+* Audio is `react-native-audio-api` (`src/lib/audio.native.ts`), loaded through
+  a guarded `require` so Expo Go still runs everything else. Voice itself needs
+  a **development build** — Expo Go has no microphone bridge.
+* `AudioBufferQueueSourceNode.start()` in 0.13.3 defaults `offset` to `-1` and
+  then rejects it; always call `start(0, 0)`.
 
 Verify the exact current Live model id against the Gemini docs and set
 `GEMINI_LIVE_MODEL` — it is configuration, never hard-coded in logic.

@@ -192,7 +192,13 @@ export class PcmPlayer {
       this.pending = Math.max(0, this.pending - 1);
       if (this.pending === 0) this.onLevel?.(0);
     };
-    this.queue.start();
+    // `start(when = 0, offset = -1)` — then `if (offset && offset < 0) throw`.
+    // react-native-audio-api 0.13.3 rejects its own default, so calling
+    // `start()` with no arguments always raises
+    // `RangeError: offset must be a finite non-negative number: -1`.
+    // Pass the offset explicitly; 0 is "from the top of the buffer", which is
+    // what a live queue wants anyway.
+    this.queue.start(0, 0);
   }
 
   enqueue(b64: string): void {

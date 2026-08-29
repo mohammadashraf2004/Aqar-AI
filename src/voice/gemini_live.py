@@ -44,10 +44,26 @@ def _client():
     return genai.Client(api_key=s.GEMINI_API_KEY.get_secret_value())
 
 
-def mint_ephemeral_token(*, session_id: str, uses: int = 1) -> EphemeralToken:
-    """Create a single-use, short-lived token scoped to the Live model.
+def mint_ephemeral_token(
+    *, session_id: str, uses: int = 1, live_config: dict | None = None
+) -> EphemeralToken:
+    """Create a single-use, short-lived token scoped to the Live session.
 
     Requires a google-genai version exposing ``client.auth_tokens.create``.
+
+    ``live_config`` is the session config from :func:`live_session_config`, and
+    passing it is **not optional in practice**. An ephemeral token carries
+    ``live_connect_constraints``, and those constraints — not the config the
+    client sends — decide the session. A token minted with only the model
+    negotiated the API default of TEXT, and the Live model then refused the
+    connection outright:
+
+        APIError 1007: The requested combination of response modalities (TEXT)
+        is not supported by the model
+
+    which reached the app as an unexplained "lost the voice connection". Bake
+    the config into the token and the constraint and the client agree by
+    construction.
     """
     s = get_settings()
     client = _client()
@@ -65,12 +81,15 @@ def mint_ephemeral_token(*, session_id: str, uses: int = 1) -> EphemeralToken:
     try:
         from google.genai import types
 
+        # `model` lives on the constraint itself, not inside its config.
+        constraint_config = {k: v for k, v in (live_config or {}).items() if k != "model"}
         cfg = types.CreateAuthTokenConfig(
             uses=uses,
             expire_time=expire,
             new_session_expire_time=now + _dt.timedelta(seconds=min(60, s.GEMINI_LIVE_EPHEMERAL_TOKEN_TTL)),
             live_connect_constraints=types.LiveConnectConstraints(
                 model=s.GEMINI_LIVE_MODEL,
+                config=types.LiveConnectConfig(**constraint_config) if constraint_config else None,
             ),
             http_options=types.HttpOptions(api_version="v1alpha"),
         )
