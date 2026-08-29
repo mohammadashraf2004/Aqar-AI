@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   LeadStatusUpdate,
   ProjectCreate,
+  TenantRole,
   UnitCreate,
   UnitUpdate,
 } from "@re/shared";
@@ -85,4 +86,63 @@ export function useUpdateLead(devId: number) {
 
 export function useViewings(devId: number) {
   return useQuery({ queryKey: ["viewings", devId], queryFn: () => api.developer(devId).viewings() });
+}
+
+/* ── team ──────────────────────────────────────────────────────────────────
+   Membership changes alter what the signed-in user themselves may see, so
+   every mutation here invalidates the roster *and* the pending-invite list —
+   accepting or removing moves a row from one to the other. */
+
+export function useMembers(devId: number) {
+  return useQuery({ queryKey: ["members", devId], queryFn: () => api.developer(devId).members() });
+}
+
+export function useInvitations(devId: number, enabled = true) {
+  return useQuery({
+    queryKey: ["invitations", devId],
+    queryFn: () => api.developer(devId).invitations(),
+    enabled,
+  });
+}
+
+function useTeamMutation<TVars, TData>(
+  devId: number,
+  fn: (vars: TVars) => Promise<TData>,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["members", devId] });
+      qc.invalidateQueries({ queryKey: ["invitations", devId] });
+    },
+  });
+}
+
+export function useInvite(devId: number) {
+  return useTeamMutation(devId, ({ email, role }: { email: string; role: TenantRole }) =>
+    api.developer(devId).invite(email, role),
+  );
+}
+
+export function useReissueInvitation(devId: number) {
+  return useTeamMutation(devId, (invitationId: number) =>
+    api.developer(devId).reissueInvitation(invitationId),
+  );
+}
+
+export function useRevokeInvitation(devId: number) {
+  return useTeamMutation(devId, (invitationId: number) =>
+    api.developer(devId).revokeInvitation(invitationId),
+  );
+}
+
+export function useChangeMemberRole(devId: number) {
+  return useTeamMutation(devId, ({ memberId, role }: { memberId: number; role: TenantRole }) =>
+    api.developer(devId).changeMemberRole(memberId, role),
+  );
+}
+
+export function useRemoveMember(devId: number) {
+  return useTeamMutation(devId, (memberId: number) => api.developer(devId).removeMember(memberId));
 }

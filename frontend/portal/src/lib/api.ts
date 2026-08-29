@@ -55,3 +55,18 @@ export function developerIdFor(user: UserOut): number | null {
   );
   return m?.developer_id ?? null;
 }
+
+/**
+ * Whether this user may administer the given tenant.
+ *
+ * Used only to decide what the UI offers — the backend re-derives the same
+ * answer from the database on every request, so hiding a control here is a
+ * courtesy, never the access control itself.
+ */
+export function canAdministerDeveloper(user: UserOut, developerId: number | null): boolean {
+  if (user.role === "platform_admin") return true;
+  if (developerId == null) return false;
+  return user.memberships.some(
+    (m) => m.developer_id === developerId && m.role === "developer_admin",
+  );
+}

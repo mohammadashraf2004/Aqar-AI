@@ -153,6 +153,39 @@ conversations and voice sessions.
 declares no `role`, `developer_id` or `is_active`; `/admin/.../members` refuses
 to grant `PLATFORM_ADMIN`.
 
+### Team management (`services/developer/members.py`)
+
+A developer admin manages their own tenant's roster, so granting access no
+longer needs a platform admin. The privilege containment is in four rules:
+
+- **Tenant roles only.** `schemas.team.TenantRole` is a `Literal` of
+  `developer_admin | developer_sales`. `PLATFORM_ADMIN` is unreachable from
+  every code path a tenant admin can call — refused by the schema (422) before
+  the service runs, and again by the service.
+- **Never strand a tenant.** Demoting or removing the last `developer_admin` is
+  refused (409), as is changing your own role — self-demotion is the usual way
+  an organisation locks itself out, and recovery needs a platform admin.
+- **`users.role` is kept in sync** with what memberships actually grant, so a
+  removed member does not keep a stale platform-level claim of privilege.
+- **Revocation is immediate.** Authorization re-reads `developer_members` on
+  every request, so a removed member's still-valid JWT stops opening tenant
+  doors at once — no token revocation needed.
+
+Invitations (`developer_invitations`) follow the password-reset rules of §4:
+only the SHA-256 of the token is stored, the token is returned exactly once (at
+creation or reissue), and `POST /invitations/{preview,accept}` take it in the
+**body** so it never reaches an access log or `Referer`. Expired, revoked,
+spent and never-existed tokens all answer the same 404. An invitation addressed
+to an email that already has an account can only be accepted while
+authenticated as that account: the link chooses a tenant, it is not a
+credential for someone else's account.
+
+Every mutation is audited — `DEVELOPER_INVITED_MEMBER`,
+`DEVELOPER_REISSUED_INVITE`, `DEVELOPER_REVOKED_INVITE`,
+`DEVELOPER_ACCEPTED_INVITE`, `DEVELOPER_CHANGED_MEMBER_ROLE`,
+`DEVELOPER_REMOVED_MEMBER` — with actor, target and role. The token itself is
+never logged.
+
 ---
 
 ## 6. AI security (§22–31, §76, §86–88)

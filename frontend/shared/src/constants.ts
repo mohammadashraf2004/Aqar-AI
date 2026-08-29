@@ -10,6 +10,17 @@ import type {
   UnitStatus,
 } from "./schema";
 
+/**
+ * Password bounds — must mirror `PASSWORD` in `src/schemas/auth.py` exactly.
+ *
+ * The backend rejects a short password with a 422 the client can only render as
+ * "Please check the highlighted fields", so a client that advertises a lower
+ * minimum sends the user in a loop they cannot get out of. The mobile sign-up
+ * form said 8 while the server required 12, and did exactly that.
+ */
+export const PASSWORD_MIN_LENGTH = 12;
+export const PASSWORD_MAX_LENGTH = 128;
+
 /** Egyptian areas — mirrors the backend NL extractor (`agents/extract.LOCATIONS`). */
 export const EGYPT_LOCATIONS: readonly string[] = [
   "New Cairo",

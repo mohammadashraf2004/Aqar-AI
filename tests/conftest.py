@@ -106,6 +106,25 @@ def clean_db(request, db_available: bool, db_url: str):
 
 
 # ── API client + auth helpers (DB-backed) ──────────────────────
+async def _dispose_global_engine() -> None:
+    """Release the process-wide engine while this test's event loop is alive.
+
+    Overriding ``get_db`` redirects the *request* session, but ``core.audit``
+    deliberately writes on its own session from the module-level sessionmaker
+    in ``database.session`` — an audit row has to survive a rolled-back
+    request. That engine is pooled, so every test that audits anything leaves
+    connections checked into a pool bound to an event loop that is about to
+    close. Nothing ever closes them and Postgres hits ``max_connections``
+    partway through a full run.
+
+    Disposing here, inside the loop that created them, keeps the connection
+    count flat across the suite.
+    """
+    from database.session import dispose_engine
+
+    await dispose_engine()
+
+
 @pytest_asyncio.fixture
 async def api(require_db):
     """Isolated app (new api_router only) + async client + NullPool engine."""
@@ -141,6 +160,7 @@ async def api(require_db):
         c._sessionmaker = sm  # type: ignore[attr-defined]
         yield c
     await engine.dispose()
+    await _dispose_global_engine()
 
 
 async def _register(api, email: str, password: str = "supersecret1", **extra) -> None:
@@ -236,6 +256,7 @@ async def api_kb(require_db):
         c._sessionmaker = sm  # type: ignore[attr-defined]
         yield c
     await engine.dispose()
+    await _dispose_global_engine()
 
 
 @pytest_asyncio.fixture

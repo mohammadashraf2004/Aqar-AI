@@ -37,6 +37,11 @@ import type {
   ViewingCreate,
   ViewingOut,
   VisualizationLinks,
+  InvitationCreated,
+  InvitationOut,
+  InvitationPreview,
+  MemberOut,
+  TenantRole,
   VisualizationOut,
   VoiceConfig,
   VoiceTokenResponse,
@@ -54,6 +59,23 @@ export function endpoints(api: ApiClient) {
       refresh: (refresh_token: string) =>
         api.post<TokenPair>(`${P}/auth/refresh`, { refresh_token }, { anonymous: true }),
       me: () => api.get<UserOut>(`${P}/auth/me`),
+    },
+
+    // Taking up a team invitation. `preview` is anonymous; `accept` sends the
+    // caller's token when they have one, because an invitation addressed to an
+    // existing account may only be accepted by that account.
+    invitations: {
+      preview: (token: string) =>
+        api.post<InvitationPreview>(`${P}/invitations/preview`, { token }, { anonymous: true }),
+      // `signedIn` decides whether to attach the caller's token. It matters
+      // for more than the header: an invitation addressed to an account that
+      // already exists answers 401 to everyone else, and letting the client
+      // read that as an expired session would sign the visitor out and bounce
+      // them off the invitation page they are standing on.
+      accept: (
+        body: { token: string; password?: string; full_name?: string },
+        signedIn = false,
+      ) => api.post<TokenPair>(`${P}/invitations/accept`, body, { anonymous: !signedIn }),
     },
 
     me: {
@@ -187,6 +209,24 @@ export function endpoints(api: ApiClient) {
       updateLead: (lid: number, body: LeadStatusUpdate) =>
         api.patch<LeadOut>(`${P}/developer/${devId}/leads/${lid}`, body),
       viewings: () => api.get<ViewingOut[]>(`${P}/developer/${devId}/viewings`),
+
+      // Team. Reads are open to any member; every mutation below is refused
+      // by the backend for anyone but a developer admin.
+      members: () => api.get<MemberOut[]>(`${P}/developer/${devId}/members`),
+      changeMemberRole: (memberId: number, role: TenantRole) =>
+        api.patch<MemberOut>(`${P}/developer/${devId}/members/${memberId}`, { role }),
+      removeMember: (memberId: number) =>
+        api.del<void>(`${P}/developer/${devId}/members/${memberId}`),
+      invitations: () => api.get<InvitationOut[]>(`${P}/developer/${devId}/invitations`),
+      invite: (email: string, role: TenantRole) =>
+        api.post<InvitationCreated>(`${P}/developer/${devId}/invitations`, { email, role }),
+      reissueInvitation: (invitationId: number) =>
+        api.post<InvitationCreated>(
+          `${P}/developer/${devId}/invitations/${invitationId}/reissue`,
+          {},
+        ),
+      revokeInvitation: (invitationId: number) =>
+        api.del<void>(`${P}/developer/${devId}/invitations/${invitationId}`),
     }),
   };
 }

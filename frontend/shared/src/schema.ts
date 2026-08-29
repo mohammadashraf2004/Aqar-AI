@@ -66,6 +66,16 @@ export type DocumentOut = S["DocumentOut"];
 export type VisualizationOut = S["VisualizationOut"];
 export type VisualizationLinks = S["VisualizationLinks"];
 
+// ── team / invitations ──
+export type MemberOut = S["MemberOut"];
+export type MemberRoleUpdate = S["MemberRoleUpdate"];
+export type TenantRole = MemberRoleUpdate["role"];
+export type InvitationOut = S["InvitationOut"];
+export type InvitationCreate = S["InvitationCreate"];
+export type InvitationCreated = S["InvitationCreated"];
+export type InvitationPreview = S["InvitationPreview"];
+export type InvitationAccept = S["InvitationAccept"];
+
 // ── voice ──
 export type VoiceConfig = {
   model: string;

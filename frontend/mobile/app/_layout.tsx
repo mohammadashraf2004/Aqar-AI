@@ -97,8 +97,12 @@ export default function RootLayout() {
                 }}
               >
                 <Stack.Screen name="(tabs)" />
+                {/* Named for the leaf, not the `(auth)` group: the group has no
+                    `_layout`, so its one route is hoisted into this navigator.
+                    A group layout here would nest a second native stack inside
+                    an iOS `formSheet`, which renders the sheet empty. */}
                 <Stack.Screen
-                  name="(auth)"
+                  name="(auth)/sign-in"
                   options={{ presentation: sheetPresentation, sheetGrabberVisible: true }}
                 />
                 {/* Detail owns its own collapsing header — no nav bar. */}

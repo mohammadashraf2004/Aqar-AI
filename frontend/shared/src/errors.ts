@@ -52,6 +52,57 @@ export function normalizeError(err: unknown): { message: string; fieldErrors: Fi
   return { message: "Something went wrong. Please try again.", fieldErrors: {} };
 }
 
+/** Everything worth logging about a failed request. Never rendered to a user. */
+export interface ErrorReport {
+  status: number | null;
+  /** The server's own wording, not the friendly copy shown on screen. */
+  message: string;
+  /** Correlates with the backend's structured logs — every error body carries one. */
+  requestId: string | null;
+  fieldErrors: FieldErrors;
+}
+
+/**
+ * Pull the diagnosable facts out of a thrown error.
+ *
+ * `normalizeError` deliberately flattens everything into one safe sentence for
+ * the UI, which is exactly what you don't want in a log: "Please check the
+ * highlighted fields" is unactionable, while `422 / password / String should
+ * have at least 12 characters / request_id abc123` names the bug and points at
+ * the matching backend log line.
+ */
+export function describeError(err: unknown): ErrorReport {
+  if (err instanceof ApiError) {
+    const raw = err.raw;
+    const requestId =
+      raw && typeof raw === "object" && "request_id" in raw
+        ? String((raw as { request_id: unknown }).request_id)
+        : null;
+    return {
+      status: err.status,
+      message: err.message,
+      requestId,
+      fieldErrors: err.fieldErrors,
+    };
+  }
+  return {
+    status: null,
+    message: err instanceof Error ? err.message : String(err),
+    requestId: null,
+    fieldErrors: {},
+  };
+}
+
+/** One-line form for a console log: `422 password="…too short" request_id=abc`. */
+export function formatErrorReport(report: ErrorReport): string {
+  const parts = [report.status === null ? "network" : String(report.status), report.message];
+  for (const [field, msg] of Object.entries(report.fieldErrors)) {
+    parts.push(`${field}="${msg}"`);
+  }
+  if (report.requestId) parts.push(`request_id=${report.requestId}`);
+  return parts.join(" · ");
+}
+
 export function parseFastApiDetail(body: unknown): { message: string; fieldErrors: FieldErrors } {
   const fieldErrors: FieldErrors = {};
   let message = "Request failed.";

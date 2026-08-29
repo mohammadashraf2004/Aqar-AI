@@ -3,7 +3,7 @@
 import { Building2 } from "lucide-react";
 import { useState } from "react";
 
-import { normalizeError } from "@re/shared";
+import { ApiError, normalizeError, type FieldErrors } from "@re/shared";
 
 import { Button, Card, Input } from "@/components/ui";
 import { useSession } from "@/lib/session";
@@ -14,15 +14,30 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The 422 message is "Please check the highlighted fields" — a lie unless the
+  // per-field messages actually reach the fields. Without this the server's
+  // real reason ("The part after the @-sign is a special-use or reserved
+  // name") was parsed, thrown away, and there was nothing to act on.
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setFieldErrors({});
     try {
       await signIn(email, password);
     } catch (err) {
-      setError(normalizeError(err).message);
+      const { message, fieldErrors: fields } = normalizeError(err);
+      setFieldErrors(fields);
+      // A 401 here is a rejected credential, not a stale session — the generic
+      // copy ("Your session expired. Please sign in again.") is nonsense on the
+      // page you sign in from. The backend answers identically for an unknown
+      // address and a wrong password, on purpose: saying which would turn this
+      // form into an account-enumeration oracle. So does this message.
+      setError(
+        err instanceof ApiError && err.isAuth ? "Incorrect email or password." : message,
+      );
       setBusy(false);
     }
   }
@@ -87,6 +102,7 @@ export default function LoginPage() {
                 placeholder="you@developer.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                error={fieldErrors.email}
                 required
               />
               <Input
@@ -96,6 +112,7 @@ export default function LoginPage() {
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                error={fieldErrors.password}
                 required
               />
               {error && (

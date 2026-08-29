@@ -4,13 +4,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { ApiError, type UserOut } from "@re/shared";
+import { ApiError, describeError, formatErrorReport, type UserOut } from "@re/shared";
 
-import { api, developerIdFor, tokenStore } from "./api";
+import { api, canAdministerDeveloper, developerIdFor, tokenStore } from "./api";
 
 interface Session {
   user: UserOut | null;
   developerId: number | null;
+  /** True when the user may manage this tenant's team. UI affordance only. */
+  isAdmin: boolean;
   status: "loading" | "authed" | "anon";
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => void;
@@ -59,18 +61,38 @@ export function Providers({ children }: { children: ReactNode }) {
       });
   }, []);
 
+  const developerId = user ? developerIdFor(user) : null;
+
   const value = useMemo<Session>(
     () => ({
       user,
-      developerId: user ? developerIdFor(user) : null,
+      developerId,
+      isAdmin: user ? canAdministerDeveloper(user, developerId) : false,
       status,
       signIn: async (email, password) => {
-        const tokens = await api.auth.login(email, password);
-        tokenStore.set(tokens);
-        const u = await api.auth.me();
-        setUser(u);
-        setStatus("authed");
-        router.replace("/dashboard");
+        // Which call failed matters, and only this function can tell: a 401
+        // from `login` is a rejected credential, while a 401 from `me` after a
+        // *successful* login is a token bug wearing the same status code. The
+        // login form cannot distinguish them, so the diagnosis is logged here.
+        let step: "login" | "me" = "login";
+        try {
+          const tokens = await api.auth.login(email, password);
+          tokenStore.set(tokens);
+          step = "me";
+          const u = await api.auth.me();
+          setUser(u);
+          setStatus("authed");
+          router.replace("/dashboard");
+        } catch (err) {
+          // Goes to the browser console. Never the password, and the email
+          // only outside production — a log that leaks credentials is worse
+          // than no log.
+          console.warn(
+            `[auth] ${step} failed · ${formatErrorReport(describeError(err))}` +
+              (process.env.NODE_ENV === "production" ? "" : ` · email=${email}`),
+          );
+          throw err;
+        }
       },
       signOut: () => {
         tokenStore.clear();
@@ -79,7 +101,7 @@ export function Providers({ children }: { children: ReactNode }) {
         router.replace("/login");
       },
     }),
-    [user, status, router],
+    [user, developerId, status, router],
   );
 
   return (

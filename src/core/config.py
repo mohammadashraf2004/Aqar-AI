@@ -125,6 +125,9 @@ class Settings(BaseSettings):
     VOICE_MAX_SESSION_SECONDS: int = 900
 
     # ─────────────────────────── Session / MFA (§9, §11) ────────
+    # How long a team invitation link stays usable. Short enough that a
+    # leaked link ages out on its own, long enough to survive a weekend.
+    INVITATION_EXPIRE_DAYS: int = 7
     MFA_ISSUER: str = "AI Real Estate"
     MFA_REQUIRED_FOR_ADMINS: bool = False  # flip on once admins have enrolled
     PASSWORD_RESET_TTL_MINUTES: int = 30

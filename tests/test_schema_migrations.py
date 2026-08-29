@@ -9,7 +9,7 @@ pytestmark = pytest.mark.db
 EXPECTED_TABLES = {
     "developers", "projects", "phases", "units", "payment_plans",
     "unit_visualizations", "documents", "knowledge_bases", "assets", "chunks",
-    "users", "developer_members", "leads", "viewings", "saved_units",
+    "users", "developer_members", "developer_invitations", "leads", "viewings", "saved_units",
     "conversations",
 }
 

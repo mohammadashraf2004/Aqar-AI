@@ -7,6 +7,7 @@ import {
   LogOut,
   type LucideIcon,
   ShieldAlert,
+  UsersRound,
   Users,
   Warehouse,
 } from "lucide-react";
@@ -23,6 +24,9 @@ const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/units", label: "Units", icon: Warehouse },
   { href: "/inventory", label: "Inventory Import", icon: FileSpreadsheet },
   { href: "/leads", label: "Leads", icon: Users },
+  // Everyone can see who they work with; only an admin can change it, and the
+  // page itself only offers the controls their role actually permits.
+  { href: "/team", label: "Team", icon: UsersRound },
 ];
 
 export default function DashLayout({ children }: { children: ReactNode }) {

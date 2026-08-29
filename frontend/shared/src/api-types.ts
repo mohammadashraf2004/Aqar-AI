@@ -786,6 +786,151 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/developer/{developer_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Members */
+        get: operations["list_members_api_v1_developer__developer_id__members_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/developer/{developer_id}/members/{member_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Member */
+        delete: operations["remove_member_api_v1_developer__developer_id__members__member_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change Member Role */
+        patch: operations["change_member_role_api_v1_developer__developer_id__members__member_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/developer/{developer_id}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Invitations */
+        get: operations["list_invitations_api_v1_developer__developer_id__invitations_get"];
+        put?: never;
+        /**
+         * Create Invitation
+         * @description Issue an invitation and return its link token — once.
+         *
+         *     Only the token's hash is stored, so this response is the single copy. The
+         *     portal shows it as a copyable link; ``/invitations/{id}/reissue`` is how a
+         *     lost one is replaced.
+         */
+        post: operations["create_invitation_api_v1_developer__developer_id__invitations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/developer/{developer_id}/invitations/{invitation_id}/reissue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reissue Invitation */
+        post: operations["reissue_invitation_api_v1_developer__developer_id__invitations__invitation_id__reissue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/developer/{developer_id}/invitations/{invitation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke Invitation */
+        delete: operations["revoke_invitation_api_v1_developer__developer_id__invitations__invitation_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Invitation
+         * @description What the invitee is told before committing to anything.
+         *
+         *     Deliberately thin: the organisation's name, the address the invitation
+         *     binds to, the role it grants, and whether that address already has an
+         *     account. Nothing about the tenant's size, members or inventory — this is an
+         *     anonymous endpoint.
+         */
+        post: operations["preview_invitation_api_v1_invitations_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Invitation
+         * @description Take up an invitation, creating the account if the address has none.
+         *
+         *     ``current_user`` is optional because the common case is a brand-new
+         *     colleague who cannot yet authenticate. When the invited address *does*
+         *     already have an account, the service requires the caller to be signed in as
+         *     it — the link chooses a tenant, it does not confer the right to modify
+         *     someone else's account.
+         */
+        post: operations["accept_invitation_api_v1_invitations_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/units/search": {
         parameters: {
             query?: never;
@@ -1391,19 +1536,31 @@ export interface components {
             /** Route */
             route: string[];
             /** Preferences */
-            preferences: Record<string, never>;
+            preferences: {
+                [key: string]: unknown;
+            };
             /** Selected Units */
             selected_units: number[];
             /** Citations */
-            citations: Record<string, never>[];
+            citations: {
+                [key: string]: unknown;
+            }[];
             /** Property Result */
-            property_result?: Record<string, never> | null;
+            property_result?: {
+                [key: string]: unknown;
+            } | null;
             /** Investment Result */
-            investment_result?: Record<string, never> | null;
+            investment_result?: {
+                [key: string]: unknown;
+            } | null;
             /** Knowledge Result */
-            knowledge_result?: Record<string, never> | null;
+            knowledge_result?: {
+                [key: string]: unknown;
+            } | null;
             /** Lead Result */
-            lead_result?: Record<string, never> | null;
+            lead_result?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** Citation */
         Citation: {
@@ -1440,7 +1597,9 @@ export interface components {
             /** Logo Url */
             logo_url?: string | null;
             /** Contact Information */
-            contact_information?: Record<string, never>;
+            contact_information?: {
+                [key: string]: unknown;
+            };
         };
         /** DeveloperOut */
         DeveloperOut: {
@@ -1457,7 +1616,9 @@ export interface components {
             /** Logo Url */
             logo_url: string | null;
             /** Contact Information */
-            contact_information: Record<string, never>;
+            contact_information: {
+                [key: string]: unknown;
+            };
             /** Reputation Score */
             reputation_score: number | null;
         };
@@ -1589,7 +1750,9 @@ export interface components {
              */
             errors: string[];
             /** Normalized */
-            normalized?: Record<string, never> | null;
+            normalized?: {
+                [key: string]: unknown;
+            } | null;
         };
         /**
          * InstallmentFrequency
@@ -1608,6 +1771,97 @@ export interface components {
             label: string;
             /** Amount Piastres */
             amount_piastres: number;
+        };
+        /**
+         * InvitationAccept
+         * @description Accepting an invitation.
+         *
+         *     ``password`` and ``full_name`` apply only when the invited address has no
+         *     account yet. If it does, the invitee must be signed in as that account —
+         *     holding the link is not, by itself, permission to alter someone else's
+         *     account.
+         */
+        InvitationAccept: {
+            /** Token */
+            token: string;
+            /** Password */
+            password?: string | null;
+            /** Full Name */
+            full_name?: string | null;
+        };
+        /** InvitationCreate */
+        InvitationCreate: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /**
+             * Role
+             * @default developer_sales
+             * @enum {string}
+             */
+            role: "developer_admin" | "developer_sales";
+        };
+        /**
+         * InvitationCreated
+         * @description The one and only time the token is visible.
+         *
+         *     Only its SHA-256 is stored, so this response — and the link built from it —
+         *     cannot be reconstructed later. Losing it means reissuing the invitation,
+         *     which is deliberate: it makes a leaked link revocable rather than eternal.
+         */
+        InvitationCreated: {
+            invitation: components["schemas"]["InvitationOut"];
+            /** Token */
+            token: string;
+        };
+        /** InvitationOut */
+        InvitationOut: {
+            /** Id */
+            id: number;
+            /** Email */
+            email: string;
+            role: components["schemas"]["UserRole"];
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Invited By Email */
+            invited_by_email?: string | null;
+        };
+        /**
+         * InvitationPreview
+         * @description What an unauthenticated visitor is told about the link they opened.
+         *
+         *     Deliberately thin. It names the organisation so the invitee knows what they
+         *     are joining, and the email so they know which account it binds to — nothing
+         *     about the tenant's size, members, or inventory.
+         */
+        InvitationPreview: {
+            /** Developer Name */
+            developer_name: string;
+            /** Email */
+            email: string;
+            role: components["schemas"]["UserRole"];
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Account Exists */
+            account_exists: boolean;
+        };
+        /** InvitationTokenRequest */
+        InvitationTokenRequest: {
+            /** Token */
+            token: string;
         };
         /** KnowledgeAnswer */
         KnowledgeAnswer: {
@@ -1769,6 +2023,33 @@ export interface components {
             /** @default developer_admin */
             role: components["schemas"]["UserRole"];
         };
+        /**
+         * MemberOut
+         * @description One row of the team roster.
+         */
+        MemberOut: {
+            /** Id */
+            id: number;
+            /** User Id */
+            user_id: number;
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string | null;
+            role: components["schemas"]["UserRole"];
+            /** Is Active */
+            is_active: boolean;
+            /** Joined At */
+            joined_at?: string | null;
+        };
+        /** MemberRoleUpdate */
+        MemberRoleUpdate: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "developer_admin" | "developer_sales";
+        };
         /** MembershipOut */
         MembershipOut: {
             /** Developer Id */
@@ -1861,7 +2142,9 @@ export interface components {
             /** Start Date */
             start_date?: string | null;
             /** Custom Schedule */
-            custom_schedule?: Record<string, never>[] | null;
+            custom_schedule?: {
+                [key: string]: unknown;
+            }[] | null;
         };
         /** PaymentPlanCalcResult */
         PaymentPlanCalcResult: {
@@ -2229,7 +2512,9 @@ export interface components {
             /** Name */
             name: string;
             /** Args */
-            args?: Record<string, never>;
+            args?: {
+                [key: string]: unknown;
+            };
         };
         /** TranscriptRequest */
         TranscriptRequest: {
@@ -3002,7 +3287,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -3022,7 +3309,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -3042,7 +3331,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -3267,7 +3558,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */
@@ -4202,7 +4495,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */
@@ -4345,6 +4640,297 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_members_api_v1_developer__developer_id__members_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                developer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_member_api_v1_developer__developer_id__members__member_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: number;
+                developer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_member_role_api_v1_developer__developer_id__members__member_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: number;
+                developer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberRoleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_invitations_api_v1_developer__developer_id__invitations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                developer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_invitation_api_v1_developer__developer_id__invitations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                developer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reissue_invitation_api_v1_developer__developer_id__invitations__invitation_id__reissue_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: number;
+                developer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_invitation_api_v1_developer__developer_id__invitations__invitation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: number;
+                developer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_invitation_api_v1_invitations_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_invitation_api_v1_invitations_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationAccept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPair"];
                 };
             };
             /** @description Validation Error */
@@ -4709,7 +5295,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */
@@ -4834,7 +5422,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -4926,7 +5516,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -4950,7 +5542,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */
@@ -4983,7 +5577,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */

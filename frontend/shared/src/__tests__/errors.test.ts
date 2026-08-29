@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { ApiError, normalizeError, parseFastApiDetail } from "../errors";
+import {
+  ApiError,
+  describeError,
+  formatErrorReport,
+  normalizeError,
+  parseFastApiDetail,
+} from "../errors";
 
 describe("parseFastApiDetail", () => {
   it("maps a FastAPI detail[] to fieldErrors keyed by field", () => {
@@ -35,5 +41,56 @@ describe("normalizeError", () => {
 
   it("treats a TypeError as a connectivity problem", () => {
     expect(normalizeError(new TypeError("fetch failed")).message).toMatch(/connection/i);
+  });
+});
+
+describe("describeError", () => {
+  it("keeps the server's own wording, the status, the fields and the request id", () => {
+    const body = {
+      detail: [{ loc: ["body", "password"], msg: "String should have at least 12 characters" }],
+      request_id: "251c769422aa4ac4",
+    };
+    const { message, fieldErrors } = parseFastApiDetail(body);
+    const report = describeError(new ApiError(422, message, fieldErrors, body));
+
+    expect(report.status).toBe(422);
+    expect(report.requestId).toBe("251c769422aa4ac4");
+    expect(report.fieldErrors.password).toMatch(/at least 12 characters/);
+  });
+
+  it("survives a non-ApiError throw", () => {
+    const report = describeError(new TypeError("Network request failed"));
+    expect(report.status).toBeNull();
+    expect(report.message).toBe("Network request failed");
+    expect(report.requestId).toBeNull();
+  });
+
+  it("survives an error body with no request_id", () => {
+    expect(describeError(new ApiError(500, "boom", {}, { detail: "boom" })).requestId).toBeNull();
+  });
+});
+
+describe("formatErrorReport", () => {
+  it("renders one greppable line naming the field and the request id", () => {
+    const line = formatErrorReport({
+      status: 422,
+      message: "Please check the highlighted fields.",
+      requestId: "abc123",
+      fieldErrors: { password: "too short" },
+    });
+    expect(line).toContain("422");
+    expect(line).toContain('password="too short"');
+    expect(line).toContain("request_id=abc123");
+  });
+
+  it("labels a transport failure rather than printing a null status", () => {
+    const line = formatErrorReport({
+      status: null,
+      message: "Network request failed",
+      requestId: null,
+      fieldErrors: {},
+    });
+    expect(line).toContain("network");
+    expect(line).not.toContain("null");
   });
 });

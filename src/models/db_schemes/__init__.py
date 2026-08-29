@@ -10,6 +10,7 @@ from models.db_schemes.audit import AuditLog, RevokedToken, VoiceSession
 from models.db_schemes.conversation import Conversation
 from models.db_schemes.developer import Developer
 from models.db_schemes.document import Document
+from models.db_schemes.invitation import DeveloperInvitation
 from models.db_schemes.knowledge import Asset, DataChunk, KnowledgeBase, RetrievedDocument
 from models.db_schemes.lead import Lead, SavedUnit, Viewing
 from models.db_schemes.payment_plan import PaymentPlan
@@ -30,6 +31,7 @@ __all__ = [
     "Conversation",
     "Developer",
     "Document",
+    "DeveloperInvitation",
     "KnowledgeBase",
     "Asset",
     "DataChunk",

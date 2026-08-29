@@ -11,7 +11,7 @@ and a **developer web portal** — talking to the existing FastAPI backend.
 | Area | Finding |
 |---|---|
 | Existing frontend | **None.** Greenfield. |
-| Backend | FastAPI, 57 routes under `/api/v1`, OpenAPI at `/openapi.json` (checked in as `frontend/openapi.json`). |
+| Backend | FastAPI, 87 operations under `/api/v1`, OpenAPI at `/openapi.json` (checked in as `frontend/openapi.json`). |
 | Auth | JWT. `POST /auth/login` (OAuth2 form, `username`=email) **or** `POST /auth/login/json`; `POST /auth/refresh`; `GET /auth/me`. Access + refresh tokens; access carries `role`. Roles: `user`, `developer_admin`, `developer_sales`, `platform_admin`. Developer routes are scoped by `developer_id` in the path + membership. |
 | Chat | `POST /api/v1/chat` — **not streaming**, returns a fully structured `ChatResponse` (`route`, `preferences`, `property_result.recommendation.recommendations[]`, `knowledge_result`, `citations`, `lead_result`). Frontend renders cards from structured data — no LLM-text parsing needed (spec §63). |
 | Voice | `GET /voice/config` (no key), `POST /voice/token` (auth → ephemeral token + Live `config`), `POST /voice/tool-call` (executes a Gemini function call server-side), `POST /voice/transcript`, `POST /voice/resumption`. Client-to-server; key never leaves backend. |
@@ -102,6 +102,8 @@ typography scale, shadows) and are consumed by both Tailwind configs.
 | Leads inbox / detail | `GET /developer/{id}/leads` (`?status=`), `GET .../leads/{lid}`, `PATCH .../leads/{lid}` |
 | Viewings | `GET /developer/{id}/viewings` |
 | Analytics | `GET /developer/{id}/analytics` |
+| Team | `GET /developer/{id}/members`; admin-only: `PATCH|DELETE .../members/{mid}`, `GET|POST /developer/{id}/invitations`, `POST .../invitations/{iid}/reissue`, `DELETE .../invitations/{iid}` |
+| Accept invitation (public) | `POST /invitations/preview`, `POST /invitations/accept` → `TokenPair` |
 | Settings | `GET /developers/{id}`, `POST /admin/developers/{id}/members` (platform admin) |
 
 ### Error contract (both apps)

@@ -1,8 +1,8 @@
 "use client";
 
-import { AlertCircle, Inbox, Loader2, type LucideIcon } from "lucide-react";
+import { AlertCircle, Inbox, Loader2, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 import { normalizeError } from "@re/shared";
 
@@ -166,6 +166,76 @@ export function Select({
       </select>
       {hint && <span className="mt-1 block text-xs text-ink-400">{hint}</span>}
     </label>
+  );
+}
+
+/* ── Modal ───────────────────────────────────────────────────────────────── */
+
+export function Modal({
+  open,
+  onClose,
+  title,
+  description,
+  children,
+  footer,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  description?: string;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+
+  // Escape closes, and opening moves focus into the dialog so a keyboard user
+  // is not left behind on the page underneath.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    panel.current?.querySelector<HTMLElement>("input, select, button")?.focus();
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <button
+        type="button"
+        aria-label="Close"
+        tabIndex={-1}
+        onClick={onClose}
+        className="absolute inset-0 cursor-default bg-ink-900/40 backdrop-blur-[1px]"
+      />
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="relative w-full max-w-md rounded-xl border border-surface-200 bg-white p-6 shadow-lg"
+      >
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-bold tracking-tight text-ink-900">{title}</h2>
+            {description && <p className="mt-1 text-sm text-ink-500">{description}</p>}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="-mr-1 -mt-1 rounded-md p-1.5 text-ink-400 transition-colors hover:bg-surface-100 hover:text-ink-700"
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        </div>
+        {children}
+        {footer && <div className="mt-6 flex justify-end gap-2">{footer}</div>}
+      </div>
+    </div>
   );
 }
 
