@@ -122,7 +122,10 @@ export default function Onboarding() {
   }
 
   return (
-    <Screen>
+    <Screen
+      onBack={step > 0 ? () => setStep((s) => s - 1) : undefined}
+      onClose={() => router.replace("/(tabs)")}
+    >
       <Progress step={step} total={steps.length} />
       <Muted className="mt-3">
         Step {step + 1} of {steps.length}

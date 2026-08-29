@@ -86,7 +86,7 @@ export default function ExploreScreen() {
       {/* ── Sticky search + filter bar. Stays put while results scroll, so the
              user can re-query without thumbing back to the top. ── */}
       <View className="bg-surface-50 pb-2">
-        <View className="flex-row items-center gap-2 px-5 pb-3 pt-2">
+        <View className="flex-row items-center gap-2 px-5 pb-3 pt-3">
           <View
             className="h-12 flex-1 flex-row items-center gap-2.5 rounded-pill bg-surface-0 px-4"
             style={{ borderWidth: 1, borderColor: colors.surface[200], ...elevation(1) }}

@@ -23,9 +23,12 @@ colours are used. It comes from **where the saturation goes**:
   the identical treatment down the left rail and across the login hero.
 - **Documents** — cards, tables, forms — stay white on `surface-50`, always. This
   is where the work happens and colour would only compete with the data.
-- **Violet is reserved.** `gradient.ai` means "this is the AI" and nothing else —
+- **Navy is reserved.** `gradient.ai` means "this is the AI" and nothing else —
   the Assistant tab, the assistant panel, AI-sourced lead counts. Spending it on
-  ordinary chrome breaks the code that teaches users what the violet means.
+  ordinary chrome breaks the code that teaches users what the navy means.
+  The ramp runs navy → `brand.500`, so the assistant reads as part of this
+  product rather than a chatbot bolted onto it, while still starting from a
+  colour the brand chrome never uses.
 
 The gradient ramps are canonical in `tokens.ts` (`gradient`). Mobile feeds the
 tuple straight to `LinearGradient`; the portal mirrors each pair into
@@ -44,7 +47,7 @@ along the bottom of a phone, a fixed rail down the side of a desktop.
 | Primary | `brand.700` | `#0F766E` | Primary CTAs, active nav, links, key figures |
 | Primary tint | `brand.50` | `#F0FDFA` | Selected rows, payment-plan header, badges |
 | Accent | `accent.700` | `#0369A1` | Secondary/informational emphasis, "thinking" state |
-| AI | `ai.600` | `#7C3AED` | Assistant, chat, voice, match scores — **only** AI surfaces |
+| AI | `ai.600` | `#1E4785` | Assistant, chat, voice, match scores — **only** AI surfaces |
 | Gold | `gold.600` | `#D97706` | Verified / premium markers |
 | Ink | `ink.900…200` | `#0B1220`→`#CBD5E1` | Text and structure (slate-cool) |
 | Surface | `surface.0…300` | `#FFFFFF`→`#CBD5E1` | Backgrounds, cards, dividers |
@@ -52,7 +55,19 @@ along the bottom of a phone, a fixed rail down the side of a desktop.
 
 **Teal, not emerald.** The tool's evidence for real estate is "trust teal +
 professional blue"; the previous emerald read as eco/fintech. AI keeps a
-separate violet so a buyer can always tell what the machine produced.
+separate navy so a buyer can always tell what the machine produced.
+
+**Navy, not violet.** The AI surfaces were violet until 2026-08-29. Violet
+separated cleanly but sat outside the palette — next to teal chrome and gold
+premium markers it read as a sticker applied to the product rather than part
+of it. Navy is the same distance from teal in hue while sharing its coolness
+and low saturation, and it lets `gradient.ai` land on `brand.500`, tying the
+assistant into the brand instead of holding it apart.
+
+**Whose turn it is, in colour.** On the voice screen the two live states take
+the two ends of the palette — `brand` while it listens to you, `ai` navy while
+it speaks — because they have to be told apart at a glance from across a room.
+Two shades of one hue would not have done it.
 
 Every semantic colour is a **scale**, not a flat value — `text-danger` alone
 resolves to nothing. Always use a shade: `text-danger-600`.
@@ -125,7 +140,7 @@ Rendered in headless Chromium at 390×844 (mobile) and 1440×900 (portal). Three
 defects found and fixed from the first screenshot pass:
 
 1. AI hero body copy at `ink.300` on `ink.900` — below 4.5:1. Now `surface.200`.
-2. The violet glow painted over that copy (absolute elements stack above
+2. The AI glow painted over that copy (absolute elements stack above
    siblings in RN regardless of order). Now explicit `zIndex`, and dimmed to /20.
 3. "Type instead" used `secondary` on a dark card — dark label on dark fill.
    New `onDark` variant.

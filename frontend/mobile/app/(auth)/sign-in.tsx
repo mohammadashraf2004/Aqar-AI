@@ -39,7 +39,9 @@ export default function SignIn() {
   }
 
   return (
-    <Screen>
+    // Presented as a full-screen modal on Android, where the navigator draws no
+    // header — without this the only way back is the hardware gesture.
+    <Screen onClose={() => router.back()}>
       <View className="h-12 w-12 items-center justify-center rounded-md bg-brand-700">
         <Building2 size={24} color="#FFFFFF" strokeWidth={2} />
       </View>

@@ -352,7 +352,7 @@ export default function PropertyDetail() {
       {/* ── Floating nav over the hero — no opaque header bar stealing height ── */}
       <View
         className="absolute left-5 right-5 flex-row items-center justify-between"
-        style={{ top: insets.top + 6 }}
+        style={{ top: insets.top + 10 }}
         pointerEvents="box-none"
       >
         <FloatingButton icon={ChevronLeft} label="Go back" onPress={() => router.back()} />

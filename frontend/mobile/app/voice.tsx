@@ -8,7 +8,9 @@ import {
   FlatList,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text as RNText,
+  useWindowDimensions,
   View,
   type ViewStyle,
 } from "react-native";
@@ -37,9 +39,9 @@ type Line = { role: "user" | "assistant"; text: string };
  * Voice is the one screen that goes dark.
  *
  * Everywhere else the app is white documents inside teal chrome. Here the
- * chrome *is* the screen: an ink backdrop lit by a violet bloom, because
- * violet means "this is the AI" throughout the product and this is the most
- * AI thing in it. Dark also earns its keep functionally — hands-free means the
+ * chrome *is* the screen: an ink backdrop lit by a navy bloom crossing into a
+ * teal one, because navy means "this is the AI" throughout the product and
+ * this is the most AI thing in it. Dark also earns its keep functionally — hands-free means the
  * user is often not looking, and when they do look it is often at night, and a
  * glowing orb on ink is legible at a glance in a way a black disc on white
  * never was.
@@ -55,9 +57,11 @@ const ORB: Record<
   VoiceState,
   { ramp: readonly [string, string]; ring: string; label: string; hint?: string }
 > = {
+  // Idle wears the signature blend — navy running into the brand teal — because
+  // it is the invitation, and it should look like this product.
   idle: {
     ramp: gradient.ai,
-    ring: "rgba(139,92,246,0.22)",
+    ring: "rgba(44,95,168,0.24)",
     label: "Tap to talk",
     hint: "Ask about budget, area, bedrooms or payment plans",
   },
@@ -66,9 +70,12 @@ const ORB: Record<
     ring: "rgba(148,163,184,0.18)",
     label: "Connecting…",
   },
+  // Whose turn it is, in colour: teal is you, navy is the assistant. They have
+  // to be told apart at a glance from across a room, so the two live states get
+  // the two ends of the palette rather than two shades of one.
   listening: {
-    ramp: gradient.ai,
-    ring: "rgba(139,92,246,0.30)",
+    ramp: [colors.brand[600], colors.brand[400]],
+    ring: "rgba(20,184,166,0.32)",
     label: "Listening",
     hint: "Speak naturally — Arabic or English",
   },
@@ -78,8 +85,8 @@ const ORB: Record<
     label: "Searching inventory…",
   },
   speaking: {
-    ramp: gradient.brand,
-    ring: "rgba(20,184,166,0.28)",
+    ramp: [colors.ai[700], colors.ai[500]],
+    ring: "rgba(44,95,168,0.32)",
     label: "Speaking",
     hint: "Tap the orb to interrupt",
   },
@@ -96,8 +103,19 @@ const ORB: Record<
   },
 };
 
-const ORB_SIZE = 148;
+/**
+ * The orb is sized from the viewport, not pinned to a constant.
+ *
+ * At a fixed 148pt the block below the header reserved 222pt before a word of
+ * transcript, which overflowed the short iPhones (the controls were pushed
+ * under the home indicator) and left a hole on the tall ones. Clamped so it
+ * never becomes a dot on a small screen or a beach ball on a tablet.
+ */
 const HALO_MAX = 1.5;
+
+function orbSize(height: number): number {
+  return Math.round(Math.min(156, Math.max(104, height * 0.17)));
+}
 
 /**
  * A soft radial glow.
@@ -152,10 +170,12 @@ const PROMPTS = [
 function Halo({
   progress,
   color,
+  size,
   delayed = false,
 }: {
   progress: Animated.Value;
   color: string;
+  size: number;
   delayed?: boolean;
 }) {
   // The second ring reads the same driver half a cycle out of phase, so one
@@ -168,8 +188,8 @@ function Halo({
       pointerEvents="none"
       style={{
         position: "absolute",
-        height: ORB_SIZE,
-        width: ORB_SIZE,
+        height: size,
+        width: size,
         borderRadius: 999,
         backgroundColor: color,
         transform: [
@@ -182,6 +202,8 @@ function Halo({
 }
 
 export default function VoiceScreen() {
+  const { height } = useWindowDimensions();
+  const orb = orbSize(height);
   const authed = useAuth((s) => s.status === "authed");
   const sessionId = useConversation((s) => s.conversationId);
   const [state, setState] = useState<VoiceState>("idle");
@@ -327,7 +349,7 @@ export default function VoiceScreen() {
         colors={gradient.ink}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={{ position: "absolute", inset: 0 }}
+        style={StyleSheet.absoluteFill}
       />
       <Bloom id="voiceBloomAi" color={colors.ai[500]} size={520} style={{ left: -150, top: -170 }} />
       <Bloom
@@ -339,7 +361,7 @@ export default function VoiceScreen() {
 
       <SafeAreaView edges={["top", "bottom"]} className="flex-1">
         {/* ── Header ── */}
-        <View className="flex-row items-center justify-between px-5 pt-1">
+        <View className="flex-row items-center justify-between px-5 pt-3">
           <View className="flex-row items-center gap-2.5">
             <LinearGradient
               colors={gradient.ai}
@@ -384,16 +406,16 @@ export default function VoiceScreen() {
         <View className="items-center gap-4 px-6 pb-5 pt-6">
           <View
             style={{
-              height: ORB_SIZE * HALO_MAX,
-              width: ORB_SIZE * HALO_MAX,
+              height: orb * HALO_MAX,
+              width: orb * HALO_MAX,
               alignItems: "center",
               justifyContent: "center",
             }}
           >
             {live && (
               <>
-                <Halo progress={pulse} color={look.ring} />
-                <Halo progress={pulse} color={look.ring} delayed />
+                <Halo progress={pulse} color={look.ring} size={orb} />
+                <Halo progress={pulse} color={look.ring} size={orb} delayed />
               </>
             )}
             <Animated.View style={{ transform: [{ scale: orbScale }] }}>
@@ -404,8 +426,8 @@ export default function VoiceScreen() {
                 // and the colour here *is* the state.
                 cssInterop={false}
                 style={({ pressed }) => ({
-                  height: ORB_SIZE,
-                  width: ORB_SIZE,
+                  height: orb,
+                  width: orb,
                   borderRadius: 999,
                   alignItems: "center",
                   justifyContent: "center",
@@ -422,14 +444,19 @@ export default function VoiceScreen() {
                   colors={look.ramp}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
-                  style={{ position: "absolute", inset: 0 }}
+                  style={StyleSheet.absoluteFill}
                 />
                 {state === "speaking" ? (
-                  <Square size={36} color="#FFFFFF" strokeWidth={2} fill="#FFFFFF" />
+                  <Square
+                    size={Math.round(orb * 0.24)}
+                    color="#FFFFFF"
+                    strokeWidth={2}
+                    fill="#FFFFFF"
+                  />
                 ) : muted ? (
-                  <MicOff size={46} color="#FFFFFF" strokeWidth={1.75} />
+                  <MicOff size={Math.round(orb * 0.31)} color="#FFFFFF" strokeWidth={1.75} />
                 ) : (
-                  <Mic size={46} color="#FFFFFF" strokeWidth={1.75} />
+                  <Mic size={Math.round(orb * 0.31)} color="#FFFFFF" strokeWidth={1.75} />
                 )}
               </Pressable>
             </Animated.View>

@@ -44,12 +44,12 @@ export default {
           900: "#0C4A6E",
         },
         ai: {
-          50: "#F5F3FF",
-          100: "#EDE9FE",
-          300: "#C4B5FD",
-          500: "#8B5CF6",
-          600: "#7C3AED",
-          700: "#6D28D9",
+          50: "#EEF3FB",
+          100: "#D8E4F4",
+          300: "#8FAEDC",
+          500: "#2C5FA8",
+          600: "#1E4785",
+          700: "#15315C",
         },
         gold: {
           50: "#FFFBEB",
@@ -78,7 +78,7 @@ export default {
       backgroundImage: {
         brand: "linear-gradient(135deg, #115E59 0%, #0D9488 100%)",
         "brand-deep": "linear-gradient(135deg, #134E4A 0%, #0F766E 100%)",
-        ai: "linear-gradient(135deg, #6D28D9 0%, #8B5CF6 100%)",
+        ai: "linear-gradient(135deg, #15315C 0%, #14B8A6 100%)",
         ink: "linear-gradient(135deg, #0B1220 0%, #1E293B 100%)",
         gold: "linear-gradient(135deg, #D97706 0%, #F59E0B 100%)",
       },
@@ -94,7 +94,7 @@ export default {
         // grey shadow reads as pasted on, a teal-tinted one reads as lit. This
         // is the web equivalent of mobile's `glow()`.
         brand: "0 8px 24px rgba(15,118,110,0.24)",
-        ai: "0 8px 28px rgba(124,58,237,0.28)",
+        ai: "0 8px 28px rgba(30,71,133,0.30)",
       },
       transitionTimingFunction: {
         standard: "cubic-bezier(0.2, 0, 0, 1)",

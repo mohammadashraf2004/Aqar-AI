@@ -56,14 +56,23 @@ export const colors = {
     700: "#0369A1",
     900: "#0C4A6E",
   },
-  /** AI surface — assistant, chat, voice. Deliberately distinct from brand. */
+  /**
+   * Deep navy — the assistant, chat and voice surfaces. Deliberately distinct
+   * from `brand` (teal) and from `accent` (sky blue): navy is darker and far
+   * less saturated than either, so an AI surface still announces itself
+   * without a third hue competing for attention.
+   *
+   * This replaced violet. Violet separated cleanly but sat outside the rest of
+   * the palette — it read as a sticker on the product rather than part of it,
+   * and paired badly with the warm gold on premium listings.
+   */
   ai: {
-    50: "#F5F3FF",
-    100: "#EDE9FE",
-    300: "#C4B5FD",
-    500: "#8B5CF6",
-    600: "#7C3AED",
-    700: "#6D28D9",
+    50: "#EEF3FB",
+    100: "#D8E4F4",
+    300: "#8FAEDC",
+    500: "#2C5FA8",
+    600: "#1E4785",
+    700: "#15315C",
   },
   /** Warm gold — verified badges, premium/featured listings. */
   gold: {
@@ -133,7 +142,7 @@ export const shadow = {
   md: "0 6px 20px rgba(11,18,32,0.08)",
   lg: "0 16px 40px rgba(11,18,32,0.12)",
   brand: "0 8px 24px rgba(15,118,110,0.24)",
-  ai: "0 8px 28px rgba(124,58,237,0.28)",
+  ai: "0 8px 28px rgba(30,71,133,0.30)",
 } as const;
 
 /**
@@ -145,16 +154,24 @@ export const shadow = {
  * viewed on two devices. Mobile feeds the tuple straight to `LinearGradient`;
  * the portal mirrors the pair into `backgroundImage` in its Tailwind config.
  *
- * The colour code is load-bearing: teal is the product, **violet always means
- * "this is the AI"**. Never spend violet on ordinary chrome.
+ * The colour code is load-bearing: teal is the product, **navy always means
+ * "this is the AI"**. Never spend navy on ordinary chrome.
  */
 export const gradient = {
   /** Primary chrome: primary buttons, active nav capsule, selected chips. */
   brand: [colors.brand[800], colors.brand[600]],
   /** Deeper ramp for large fills, where the light stop would go washy. */
   brandDeep: [colors.brand[900], colors.brand[700]],
-  /** Assistant surfaces only. */
-  ai: [colors.ai[700], colors.ai[500]],
+  /**
+   * Assistant surfaces only — deep navy running into the brand teal.
+   *
+   * The blend is the point: the assistant is part of this product, not a
+   * bolted-on chatbot, so its ramp ends on the same teal the rest of the app
+   * is built from. It stays legible against `brand` because it *starts* navy
+   * and lands on the brighter `brand-500` rather than `brand-600`, so the two
+   * capsules in the tab bar never read as the same object.
+   */
+  ai: [colors.ai[700], colors.brand[500]],
   /** Neutral dark — 3D viewer chrome, dark cards. */
   ink: [colors.ink[900], colors.ink[700]],
   /** Verified / premium inventory. */

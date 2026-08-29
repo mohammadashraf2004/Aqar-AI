@@ -1,5 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { type LucideIcon } from "lucide-react-native";
+import { ChevronLeft, X, type LucideIcon } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -24,32 +24,102 @@ import { glow, gradient } from "../lib/theme";
 
 /* ── Screen ──────────────────────────────────────────────────────────────── */
 
+/**
+ * A circular 44pt control for a screen's top row.
+ *
+ * Exists because the screens that need one are presented as full-screen modals
+ * on Android, where the navigator draws no header — so without this there is
+ * no visible way back at all, only the hardware gesture.
+ */
+function TopControl({
+  icon: Icon,
+  label,
+  onPress,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      cssInterop={false}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => ({
+        height: touch.min,
+        width: touch.min,
+        borderRadius: 999,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: colors.surface[100],
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <Icon size={20} color={colors.ink[700]} strokeWidth={2} />
+    </Pressable>
+  );
+}
+
 export function Screen({
   children,
   scroll = true,
   className,
   padded = true,
   edges = ["top"],
+  onBack,
+  onClose,
 }: {
   children: ReactNode;
   scroll?: boolean;
   className?: string;
   padded?: boolean;
   edges?: ("top" | "bottom" | "left" | "right")[];
+  /** Renders a back chevron at the top-left. */
+  onBack?: () => void;
+  /** Renders a close cross at the top-right. */
+  onClose?: () => void;
 }) {
   const pad = padded ? 20 : 0;
+  // Sits *above* the scroll view so it stays put while the content moves, and
+  // clear of the safe-area edge — 4px under a Dynamic Island puts a control
+  // right against the cutout.
+  const bar =
+    onBack || onClose ? (
+      <View
+        className="flex-row items-center justify-between"
+        style={{ paddingHorizontal: pad || 20, paddingTop: 8, paddingBottom: 4 }}
+      >
+        {onBack ? (
+          <TopControl icon={ChevronLeft} label="Go back" onPress={onBack} />
+        ) : (
+          <View style={{ width: touch.min }} />
+        )}
+        {onClose ? (
+          <TopControl icon={X} label="Close" onPress={onClose} />
+        ) : (
+          <View style={{ width: touch.min }} />
+        )}
+      </View>
+    ) : null;
+
   return (
     <SafeAreaView edges={edges} className="flex-1 bg-surface-50">
+      {bar}
       {scroll ? (
         <ScrollView
           className={`flex-1 ${className ?? ""}`}
-          contentContainerStyle={{ padding: pad, paddingBottom: 48 }}
+          contentContainerStyle={{ padding: pad, paddingTop: bar ? 4 : pad, paddingBottom: 48 }}
           showsVerticalScrollIndicator={false}
         >
           {children}
         </ScrollView>
       ) : (
-        <View className={`flex-1 ${className ?? ""}`} style={{ padding: pad }}>
+        <View
+          className={`flex-1 ${className ?? ""}`}
+          style={{ padding: pad, paddingTop: bar ? 4 : pad }}
+        >
           {children}
         </View>
       )}

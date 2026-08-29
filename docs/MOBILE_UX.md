@@ -2,7 +2,7 @@
 
 The buyer app is built as a **native iOS/Android application**, not a responsive
 version of the portal. Same design system (`frontend/shared/src/tokens.ts`,
-Rubik, teal + AI violet) — different interaction model, navigation, layout and
+Rubik, teal + AI navy) — different interaction model, navigation, layout and
 component vocabulary.
 
 See `docs/DESIGN_SYSTEM.md` for the shared visual language.

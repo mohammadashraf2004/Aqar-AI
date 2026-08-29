@@ -25,6 +25,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { colors } from "@re/shared";
 
+import { api } from "../src/lib/api";
 import { useAuth } from "../src/lib/auth-store";
 import { isIOS, sheetPresentation, stackAnimation } from "../src/lib/platform";
 import { queryClient } from "../src/lib/query";
@@ -59,8 +60,23 @@ export default function RootLayout() {
     Rubik_700Bold,
   });
 
+  // Restoring the session restores the *tokens*; the profile is not in secure
+  // storage, so on a cold start the account card greeted a signed-in user with
+  // "?" and "Welcome" and no email until they signed in again. Fetch it once
+  // the tokens are back. Best-effort: a failure here just leaves the card
+  // unpersonalised, and an expired token is handled by the client's refresh.
+  //
+  // It lives here rather than in the store because `api` reads the store, and
+  // the store importing it back would close a require cycle.
   useEffect(() => {
-    void hydrate();
+    void hydrate().then(() => {
+      const { status, user, setUser } = useAuth.getState();
+      if (status !== "authed" || user) return;
+      api.auth
+        .me()
+        .then(setUser)
+        .catch(() => undefined);
+    });
   }, [hydrate]);
 
   return (
