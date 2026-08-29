@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { BedDouble, Box, Check, Heart, MapPin, Ruler, Sparkles } from "lucide-react-native";
+import { BedDouble, Box, Building2, Check, Heart, Ruler, Sparkles } from "lucide-react-native";
 import { type ReactNode } from "react";
 import { View } from "react-native";
 
@@ -18,8 +18,9 @@ import {
 
 import { api } from "../lib/api";
 import { qk } from "../hooks/queries";
+import { mediaUrl } from "../lib/env";
 import { elevation } from "../lib/platform";
-import { photoScrim } from "../lib/theme";
+import { gradient, photoScrim } from "../lib/theme";
 import { Touchable } from "./native";
 import { Badge, Text } from "./ui";
 
@@ -138,11 +139,12 @@ function Spec({ icon: Icon, children }: { icon: typeof BedDouble; children: Reac
 }
 
 function Media({ data, height }: { data: CardData; height: number }) {
+  const uri = mediaUrl(data.imageUrl);
   return (
     <View style={{ height }} className="bg-surface-100">
-      {data.imageUrl ? (
+      {uri ? (
         <Image
-          source={{ uri: data.imageUrl }}
+          source={{ uri }}
           style={{ width: "100%", height: "100%" }}
           contentFit="cover"
           placeholder={{ blurhash: BLUR }}
@@ -151,9 +153,19 @@ function Media({ data, height }: { data: CardData; height: number }) {
           accessible={false}
         />
       ) : (
-        <View className="h-full w-full items-center justify-center">
-          <MapPin size={22} color={colors.ink[300]} strokeWidth={1.75} />
-        </View>
+        /* No photo is a real state, not an error — most of a developer's
+           inventory is listed before the shoot. A flat grey box with a pin in
+           it read as a broken image; a deep slate plate with the building mark
+           reads as deliberate, and it gives the price scrim below something
+           dark to sit on so the number stays legible either way. */
+        <LinearGradient
+          colors={gradient.ink}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{ height: "100%", width: "100%", alignItems: "center", justifyContent: "center" }}
+        >
+          <Building2 size={34} color="rgba(255,255,255,0.22)" strokeWidth={1.5} />
+        </LinearGradient>
       )}
 
       <View className="absolute left-3 top-3 flex-row gap-1.5">

@@ -30,11 +30,32 @@ type NativeAudioModule = typeof import("react-native-audio-api");
 
 let mod: NativeAudioModule | null | undefined;
 
+/**
+ * The JSI globals the library installs from its native side.
+ *
+ * Checking these is the only reliable test. The module's own entry point
+ * throws `AudioApiError: the native module could not be found` when it can't
+ * install — but Metro reports that error and still hands back a
+ * partly-populated namespace, so a bare try/catch around `require` sees a
+ * non-null module and concludes everything is fine. It then failed one step
+ * later, on a permission call, and told the user their microphone was switched
+ * off in Settings — the one explanation that was not true.
+ *
+ * These are the same names the library checks in its own `#verifyInstallation`.
+ */
+const JSI_GLOBALS = ["createAudioContext", "createAudioRecorder"] as const;
+
+function installed(): boolean {
+  const g = globalThis as unknown as Record<string, unknown>;
+  return JSI_GLOBALS.every((name) => g[name] != null);
+}
+
 function audioApi(): NativeAudioModule | null {
   if (mod !== undefined) return mod;
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    mod = require("react-native-audio-api") as NativeAudioModule;
+    const m = require("react-native-audio-api") as NativeAudioModule;
+    mod = m && typeof m.AudioContext === "function" && installed() ? m : null;
   } catch {
     mod = null;
   }
@@ -60,6 +81,8 @@ export function unsupportedReason(): string | null {
  */
 export async function ensureMicPermission(): Promise<boolean> {
   const api = audioApi();
+  // Callers check `isAudioSupported()` first; this is only a guard so a missing
+  // module can never be reported as a denied permission.
   if (!api) return false;
   const manager = api.AudioManager;
   const current = await manager.checkRecordingPermissions();
@@ -116,7 +139,7 @@ export class MicCapture {
         this.onFrame(floatsToPcm16B64(f32));
       },
     );
-    const started = recorder.start();
+    const started = await recorder.start();
     if (started.status === "error") throw new Error(started.message);
   }
 

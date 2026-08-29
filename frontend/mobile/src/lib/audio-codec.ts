@@ -35,8 +35,14 @@ export function floatsToPcm16B64(f32: Float32Array): string {
   return bytesToB64(new Uint8Array(i16.buffer));
 }
 
-/** base64 PCM16LE → float samples in [-1, 1], ready for an audio buffer. */
-export function pcm16B64ToFloats(b64: string): Float32Array {
+/**
+ * base64 PCM16LE → float samples in [-1, 1], ready for an audio buffer.
+ *
+ * The `<ArrayBuffer>` is load-bearing, not decoration: `AudioBuffer.copyToChannel`
+ * demands a view over a plain `ArrayBuffer`, and a bare `Float32Array` widens to
+ * `ArrayBufferLike` (which admits `SharedArrayBuffer`) and is rejected.
+ */
+export function pcm16B64ToFloats(b64: string): Float32Array<ArrayBuffer> {
   const bytes = b64ToBytes(b64);
   // A truncated frame would misalign every following sample; drop the odd byte.
   const usable = bytes.byteLength - (bytes.byteLength % 2);

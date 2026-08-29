@@ -6,11 +6,11 @@ import {
   Bath,
   BedDouble,
   Box,
+  Building2,
   CalendarDays,
   ChevronLeft,
   Heart,
   Layers,
-  Map,
   Paintbrush,
   Ruler,
   Share2,
@@ -48,7 +48,9 @@ import {
   Text,
 } from "../../src/components/ui";
 import { Unit3DViewer } from "../../src/components/Unit3DViewer";
+import { mediaUrl } from "../../src/lib/env";
 import { haptic } from "../../src/lib/haptics";
+import { gradient } from "../../src/lib/theme";
 import { elevation } from "../../src/lib/platform";
 import { useAuth } from "../../src/lib/auth-store";
 import { useRequestViewing, useToggleSave, useUnit } from "../../src/hooks/queries";
@@ -190,7 +192,7 @@ export default function PropertyDetail() {
               {u.image_urls.map((url) => (
                 <Image
                   key={url}
-                  source={{ uri: url }}
+                  source={{ uri: mediaUrl(url) }}
                   style={{ width: W, height: HERO_H }}
                   contentFit="cover"
                   placeholder={{ blurhash: BLUR }}
@@ -200,10 +202,23 @@ export default function PropertyDetail() {
               ))}
             </Animated.ScrollView>
           ) : (
-            <View className="h-full w-full items-center justify-center">
-              <Map size={30} color={colors.ink[300]} strokeWidth={1.5} />
-              <Muted className="mt-2">No photos yet</Muted>
-            </View>
+            /* Same deliberate plate the cards use when a unit has no shoot
+               yet — and it keeps the floating back/save controls legible,
+               which they were not against a pale grey box. */
+            <LinearGradient
+              colors={gradient.ink}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={{
+                height: "100%",
+                width: "100%",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Building2 size={40} color="rgba(255,255,255,0.22)" strokeWidth={1.5} />
+              <Text className="mt-2 text-sm text-white/50">No photos yet</Text>
+            </LinearGradient>
           )}
 
           {/* Scrim so the floating controls stay legible on bright photos */}
